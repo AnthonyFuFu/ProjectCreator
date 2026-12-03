@@ -1,0 +1,19 @@
+package {{groupId}};
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+/**
+ * Smoke test that the Spring application context starts successfully.
+ * Datasource/JPA/Flyway auto-configuration is intentionally excluded here so
+ * this test does not require a reachable database right after generation.
+ * Add Testcontainers-based integration tests (see
+ * .agents/skills/testing-validation/SKILL.md) for real data-layer coverage.
+ */
+@SpringBootTest(properties = "spring.autoconfigure.exclude={{applicationTestsExcludeProperty}}")
+class {{pascalName}}ApplicationTests {
+
+    @Test
+    void contextLoads() {
+    }
+}

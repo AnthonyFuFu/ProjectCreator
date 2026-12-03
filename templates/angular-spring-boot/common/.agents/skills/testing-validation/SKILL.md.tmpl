@@ -1,0 +1,65 @@
+---
+name: testing-validation
+description: 在完成任何功能變更後，執行並驗證前後端測試、建置與基本安全檢查時使用。
+---
+
+# 測試與驗證
+
+## 用途
+
+確保每一次變更都經過實際執行的測試驗證，而不是僅憑假設宣稱「應該會通過」。
+
+## 使用時機
+
+- 完成任何功能實作或修改後，提交前的最後一步。
+- 新增新的測試類型（例如整合測試）時，決定要用什麼工具。
+- 懷疑建置或測試環境設定有問題時排查。
+
+## 操作步驟
+
+1. 後端測試：
+   ```bash
+   cd backend
+   ./mvnw test        # Gradle 專案改用 ./gradlew test
+   ```
+2. 前端測試：
+   ```bash
+   cd frontend
+   npm install
+   npm test
+   ```
+3. 若兩者皆通過，可直接執行 `scripts/verify/verify.sh`（或 Windows 的
+   `scripts/verify/verify.ps1`）取得一致的彙總結果。
+4. 若新增資料庫相關功能，建議新增 Testcontainers 整合測試（啟動暫時的 PostgreSQL
+   容器），而不是僅依賴預設排除資料來源的 context-load 測試。
+5. 若某項測試因環境限制無法執行（例如本機沒有 Docker、沒有網路），在報告中明確
+   說明「為何無法執行」，不可宣稱已通過。
+6. 送出前快速檢視是否有密碼、Token 寫入程式碼或設定檔（可用 `git diff` 檢查）。
+
+## 架構規範
+
+- 後端單元測試使用 JUnit 5；Controller 切片測試使用 `@WebMvcTest`；
+  需要完整啟動的測試才用 `@SpringBootTest`。
+- 前端測試使用 Vitest（經 `@angular/build:unit-test` 驅動），不需要安裝瀏覽器。
+- 需要外部依賴（資料庫、第三方服務）的測試請使用 Testcontainers 或明確的測試替身
+  （test double），不要讓單元測試依賴真實的外部服務。
+
+## 安全要求
+
+- 測試資料不可使用真實個資或真實密碼。
+- 測試程式碼中若需要「假的」密碼/金鑰，請使用明顯標示為測試用的值（如
+  `test-secret`），不要與 `.env.example` 的範例值混淆成真實用途。
+
+## 完成後檢查
+
+- [ ] 後端測試已實際執行並記錄結果（通過/失敗/略過原因）。
+- [ ] 前端測試已實際執行並記錄結果。
+- [ ] 若有測試因環境限制無法執行，已清楚說明原因。
+- [ ] 已確認沒有機密資訊寫入版本控制。
+
+## 相關參考文件
+
+- `docs/architecture.md`、`docs/acceptance-criteria.md`
+- `scripts/verify/verify.sh`、`scripts/verify/verify.ps1`
+- `.agents/skills/spring-boot-backend/SKILL.md`
+- `.agents/skills/angular-frontend/SKILL.md`

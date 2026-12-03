@@ -1,0 +1,62 @@
+---
+name: angular-frontend
+description: 在本專案中新增或修改 Angular 前端功能時使用（新頁面、元件、服務、表單、與後端 API 串接）。
+---
+
+# Angular 前端開發
+
+## 用途
+
+指導在 `frontend/` 下以本專案既有慣例（standalone components、Signals、
+`HttpClient`）新增或修改 Angular 功能，確保與後端 API 契約一致且有對應測試。
+
+## 使用時機
+
+- 新增頁面、元件或路由。
+- 新增或修改呼叫後端 API 的服務（service）。
+- 修改既有畫面的顯示邏輯或狀態管理。
+- 需要調整建置設定（`angular.json`、`tsconfig*.json`）。
+
+## 操作步驟
+
+1. 閱讀 `docs/architecture.md` 的「前端結構」與「API 契約」章節，確認要串接的端點。
+2. 於 `frontend/src/app/` 下新增元件/服務：
+   - 元件一律使用 standalone + `signal()` 管理狀態（不要新增 `NgModule`）。
+   - 需要呼叫後端 API 的邏輯放在獨立的 `*.service.ts`（參考 `health.service.ts`），
+     不要直接在元件內呼叫 `HttpClient`。
+3. 新增對應的 `*.spec.ts`：服務測試使用
+   `provideHttpClientTesting()` + `HttpTestingController`；元件測試使用
+   `TestBed.configureTestingModule`。
+4. 若新增路由，更新 `app.routes.ts`。
+5. 執行 `cd frontend && npm install && npm test` 確認測試通過。
+6. 若 API 契約有變動（新增/修改呼叫的端點），依 `.agents/skills/api-contracts/SKILL.md`
+   同步後端與文件。
+
+## 架構規範
+
+- 元件、服務命名與既有檔案一致（`xxx.ts` + `xxx.html` + `xxx.css` + `xxx.spec.ts`）。
+- 不使用任何已棄用的 Angular API（如 `NgModule`、`*ngIf`/`*ngFor` 結構型指令已由內建
+  control flow `@if`/`@for` 取代，新程式碼請優先使用內建 control flow）。
+- 所有對外 HTTP 呼叫集中在 service 層，方便集中管理錯誤處理與測試替身（mock）。
+
+## 安全要求
+
+- 不在前端程式碼中寫死任何密碼、Token 或 API Key。
+- 呼叫後端 API 一律使用相對路徑（如 `/api/...`）並透過開發期代理或正式環境反向代理，
+  不要寫死後端網域或 port（避免環境切換時洩漏內部網址或造成 CORS 問題）。
+- 使用者輸入在送出前需做基本驗證，避免把未驗證內容直接插入 DOM（Angular 預設會自動
+  跳脫文字插值，請勿使用 `[innerHTML]` 搭配未清理的內容）。
+
+## 完成後檢查
+
+- [ ] `npm test` 全數通過（已實際執行，不是假設）。
+- [ ] 新增的元件/服務皆有對應測試。
+- [ ] 若新增 API 呼叫，`docs/architecture.md` 的 API 契約表已更新。
+- [ ] 沒有在程式碼中寫死機密資訊或後端網域。
+
+## 相關參考文件
+
+- `docs/architecture.md`（前端結構、API 契約）
+- `.agents/skills/api-contracts/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- Angular 官方文件：https://angular.dev

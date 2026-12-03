@@ -1,0 +1,65 @@
+---
+name: spring-boot-backend
+description: 在本專案中新增或修改 Spring Boot 後端功能時使用（新 API、服務邏輯、設定變更）。
+---
+
+# Spring Boot 後端開發
+
+## 用途
+
+指導在 `backend/` 下以分層架構（web / service / repository）新增或修改後端功能，
+確保與前端 API 契約一致、設定不外洩機密，且有對應測試。
+
+## 使用時機
+
+- 新增或修改 REST API 端點。
+- 新增商業邏輯服務（service）或資料存取邏輯（repository）。
+- 修改 `application.yml` 設定。
+- 新增後端相依套件。
+
+## 操作步驟
+
+1. 閱讀 `docs/architecture.md` 的「API 契約」與「後端結構」章節。
+2. 依分層新增程式碼：
+   - `web/` 套件：Controller，只負責請求/回應轉換，不放商業邏輯。
+   - 新增 `service/` 套件放商業邏輯；`repository/` 套件放資料存取（若有資料庫）。
+3. 新增對應測試：
+   - Controller：使用 `@WebMvcTest` 搭配 `MockMvc`（參考
+     `web/HealthController` 與其測試）。
+   - Service：使用純 JUnit + Mockito（視需要再加入相依套件）。
+4. 更新 `docs/architecture.md` 的 API 契約表，新增你加入的端點。
+5. 執行 `cd backend && ./mvnw test`（Gradle 專案為 `./gradlew test`）確認測試通過。
+6. 若新增設定（如第三方服務金鑰），一律透過環境變數讀取，並在 `.env.example`
+   新增對應欄位名稱（只放欄位名，不放真實值）。
+
+## 架構規範
+
+- 套件根為 `{{groupId}}`；新套件請放在此根之下，不要散落在不同層級。
+- Controller 方法回傳 DTO（Data Transfer Object），不要直接回傳 JPA Entity，
+  避免序列化出不該公開的欄位或造成循環參考。
+- 新增資料庫結構變更一律透過 Flyway 遷移檔（見
+  `.agents/skills/database-migrations/SKILL.md`），不要用 `ddl-auto: update`。
+
+## 安全要求
+
+- 絕不在程式碼、設定檔或測試中寫入真實密碼、Token 或 API Key。
+- 所有外部輸入（path variable、query、request body）需要驗證（可用 Bean Validation
+  `@Valid`），避免注入攻擊或非預期例外洩漏內部堆疊資訊。
+- 錯誤回應不可洩漏內部實作細節（如完整例外堆疊、SQL 內容）；一律回傳結構化的
+  錯誤訊息。
+- 新增需要認證/授權的端點時，務必明確設定存取控制，不可預設開放。
+
+## 完成後檢查
+
+- [ ] `./mvnw test`（或 `./gradlew test`）全數通過（已實際執行）。
+- [ ] 新增/修改的端點已更新 `docs/architecture.md` 的 API 契約表。
+- [ ] 沒有寫死機密資訊；新設定項已加入 `.env.example`。
+- [ ] Controller 未直接暴露 Entity。
+
+## 相關參考文件
+
+- `docs/architecture.md`（API 契約、後端結構）
+- `.agents/skills/api-contracts/SKILL.md`
+- `.agents/skills/database-migrations/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- Spring Boot 官方文件：https://docs.spring.io/spring-boot/

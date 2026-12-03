@@ -1,0 +1,13 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: {{projectName}}-backend
+{{datasourceYamlBlock}}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,84 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { startGeneration, previewGeneration } from '../src/core/generator';
+import { generationStore } from '../src/core/store';
+import { GenerateRequestOptions } from '../src/types';
+
+async function waitForPhase(id: string, phases: string[], timeoutMs = 15000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const state = generationStore.get(id);
+    if (state && phases.includes(state.phase)) return;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  throw new Error(`Timed out waiting for phases: ${phases.join(', ')}`);
+}
+
+describe('generator end-to-end (file system)', () => {
+  let tmpRoot: string;
+
+  beforeEach(() => {
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-gen-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
+
+  const baseOptions = (overrides: Partial<GenerateRequestOptions> = {}): GenerateRequestOptions => ({
+    stackId: 'angular-spring-boot',
+    projectName: 'demo-app',
+    targetDir: '',
+    buildTool: 'maven',
+    database: 'none',
+    ...overrides,
+  });
+
+  it('preview does not write any files', () => {
+    const options = baseOptions({ targetDir: tmpRoot });
+    const result = previewGeneration(options);
+    expect(result.files.length).toBeGreaterThan(0);
+    expect(fs.existsSync(result.outputPath)).toBe(false);
+  });
+
+  it('writes a fully rendered project with no leftover template placeholders', async () => {
+    const options = baseOptions({ targetDir: tmpRoot });
+    const state = startGeneration(options);
+    await waitForPhase(state.id, ['generated', 'failed']);
+
+    const finalState = generationStore.get(state.id)!;
+    expect(finalState.phase).toBe('generated');
+
+    const pomPath = path.join(finalState.outputPath, 'backend', 'pom.xml');
+    expect(fs.existsSync(pomPath)).toBe(true);
+    const pom = fs.readFileSync(pomPath, 'utf-8');
+    expect(pom).toContain('<groupId>com.example.demoapp</groupId>');
+    expect(pom).not.toMatch(/\{\{[a-zA-Z0-9_]+\}\}/);
+
+    const appJavaPath = path.join(
+      finalState.outputPath,
+      'backend',
+      'src',
+      'main',
+      'java',
+      'com',
+      'example',
+      'demoapp',
+      'DemoAppApplication.java'
+    );
+    expect(fs.existsSync(appJavaPath)).toBe(true);
+
+    const agentsMd = fs.readFileSync(path.join(finalState.outputPath, 'AGENTS.md'), 'utf-8');
+    expect(agentsMd).not.toMatch(/\{\{[a-zA-Z0-9_]+\}\}/);
+  });
+
+  it('refuses to generate into an existing non-empty output directory', () => {
+    const outputPath = path.join(tmpRoot, 'demo-app');
+    fs.mkdirSync(outputPath);
+    fs.writeFileSync(path.join(outputPath, 'existing.txt'), 'hi');
+
+    expect(() => startGeneration(baseOptions({ targetDir: tmpRoot }))).toThrow();
+  });
+});
