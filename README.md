@@ -19,11 +19,15 @@
 
 | 後端 | 建置工具 | 測試 | PostgreSQL 選項 |
 |---|---|---|---|
-| Java 21 + Spring Boot 3.5 | Maven 或 Gradle（Wrapper） | JUnit 5 | JPA + Flyway |
+| Java 21 + Spring Boot 3.5 | Maven 或 Gradle（Wrapper） | JUnit 5 | 驅動 + Flyway（JPA／MyBatis 依所選套件） |
 | Node.js + NestJS 12（TypeScript、ESM） | npm | Vitest + supertest | TypeORM |
 | Node.js + Express 5（TypeScript、ESM） | npm | Vitest + supertest | node-postgres + node-pg-migrate |
 | Python 3.11+ + FastAPI | pip + venv | pytest + TestClient | SQLAlchemy 2 + Alembic |
 | C# + ASP.NET Core（.NET 10 LTS） | dotnet CLI | xUnit v3 + WebApplicationFactory | EF Core + Npgsql |
+
+Spring Boot 可像 Spring Initializr 一樣勾選常用套件：Validation、Lombok、DevTools、Spring Data JPA、
+MyBatis、H2、Spring Data Redis、Spring Security（已預先放行 `/api/health`）、springdoc-openapi（Swagger UI）；
+Spring Web 與 Actuator 固定內建。JPA／MyBatis 需要資料庫（選 PostgreSQL 或勾選 H2）。
 
 所有後端都提供 `GET /api/health`。產生時可設定前後端連接埠，預設為各框架慣用的埠
 （Angular 4200、React／Vue 5173；Spring Boot 8080、NestJS／Express 3000、FastAPI 8000、

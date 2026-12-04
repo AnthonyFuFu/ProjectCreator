@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
-import type { BackendOption, FrontendOption, PreviewResult } from '../api/types';
+import type { BackendOption, FrontendOption, PackageOption, PreviewResult } from '../api/types';
 import { ErrorMessage } from '../components/ErrorMessage';
 import {
+  validatePackages,
   validatePorts,
   validateProjectName,
   validateTargetDir,
@@ -18,7 +19,7 @@ interface Props {
   onPreview: (preview: PreviewResult) => void;
 }
 
-/** Step 2 — project name, target folder, build tool, database and ports. */
+/** Step 2 — project name, target folder, build tool, database, packages and ports. */
 export function ProjectSettings({ frontend, backend, settings, onChange, onBack, onPreview }: Props) {
   const [touched, setTouched] = useState({ projectName: false, targetDir: false });
   const [targetCheck, setTargetCheck] = useState<{ ok: boolean; message: string }>();
@@ -29,8 +30,15 @@ export function ProjectSettings({ frontend, backend, settings, onChange, onBack,
   const dirError = validateTargetDir(settings.targetDir);
   const portErrors = validatePorts(settings.frontendPort, settings.backendPort);
   const portsOk = !portErrors.frontend && !portErrors.backend;
+  const packagesError = validatePackages(backend, settings.database, settings.packages);
   const canSubmit =
-    !nameError && !dirError && portsOk && !!settings.buildTool && !!settings.database && !busy;
+    !nameError &&
+    !dirError &&
+    portsOk &&
+    !packagesError &&
+    !!settings.buildTool &&
+    !!settings.database &&
+    !busy;
 
   const checkTarget = async () => {
     setTargetCheck(undefined);
@@ -155,6 +163,42 @@ export function ProjectSettings({ frontend, backend, settings, onChange, onBack,
           ))}
         </fieldset>
 
+        {backend.packages.length > 0 && (
+          <fieldset className="field" aria-describedby="packages-help">
+            <legend>套件</legend>
+            <small className="muted">已固定內建：Spring Web、Spring Boot Actuator。</small>
+            <div className="package-groups">
+              {groupBy(backend.packages).map(([group, items]) => (
+                <div key={group} className="package-group">
+                  <div className="package-group-title">{group}</div>
+                  {items.map((p) => (
+                    <label key={p.id} className="inline package">
+                      <input
+                        type="checkbox"
+                        checked={settings.packages.includes(p.id)}
+                        onChange={(e) =>
+                          update({
+                            packages: e.target.checked
+                              ? [...settings.packages, p.id]
+                              : settings.packages.filter((id) => id !== p.id),
+                          })
+                        }
+                      />
+                      <span>
+                        {p.label}
+                        <span className="muted small">（{p.description}）</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <small id="packages-help" className={packagesError ? 'error' : 'muted'} role={packagesError ? 'alert' : undefined}>
+              {packagesError ?? `已選 ${settings.packages.length} 個套件。`}
+            </small>
+          </fieldset>
+        )}
+
         <fieldset className="field">
           <legend>連接埠</legend>
           <div className="two-col port-fields">
@@ -234,4 +278,11 @@ function PortField({ id, label, value, defaultPort, error, onChange }: PortField
       </small>
     </div>
   );
+}
+
+/** Groups packages by their `group`, keeping catalog order. */
+function groupBy(packages: PackageOption[]): [string, PackageOption[]][] {
+  const groups = new Map<string, PackageOption[]>();
+  for (const p of packages) groups.set(p.group, [...(groups.get(p.group) ?? []), p]);
+  return Array.from(groups);
 }

@@ -11,7 +11,7 @@ java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
     }
-}
+}{{gradleConfigurationsBlock}}
 
 repositories {
     mavenCentral()
@@ -19,9 +19,8 @@ repositories {
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
-    implementation 'org.springframework.boot:spring-boot-starter-actuator'
-{{gradleDbDependencyBlock}}
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'{{gradleDependencyBlock}}
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'{{gradleTestDependencyBlock}}
 }
 
 tasks.withType(JavaCompile).configureEach {

@@ -4,7 +4,7 @@ server:
 spring:
   application:
     name: {{projectName}}-backend
-{{datasourceYamlBlock}}
+{{datasourceYamlBlock}}{{redisYamlBlock}}{{topLevelYamlBlock}}
 
 management:
   endpoints:

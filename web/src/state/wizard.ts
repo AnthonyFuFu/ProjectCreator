@@ -16,6 +16,8 @@ export interface ProjectSettings {
   /** Dev-server port of the generated frontend; its /api proxy targets backendPort. */
   frontendPort: number;
   backendPort: number;
+  /** Selected backend package ids (e.g. Spring Boot starters). */
+  packages: string[];
 }
 
 export interface WizardState {
@@ -37,7 +39,7 @@ export type WizardAction =
 
 export const initialWizardState: WizardState = {
   step: 'stack',
-  settings: { projectName: '', targetDir: '', buildTool: '', database: '', frontendPort: 0, backendPort: 0 },
+  settings: { projectName: '', targetDir: '', buildTool: '', database: '', frontendPort: 0, backendPort: 0, packages: [] },
 };
 
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
@@ -63,6 +65,10 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
           frontendPort:
             state.frontend?.id === frontend.id ? state.settings.frontendPort : frontend.defaultPort,
           backendPort: state.backend?.id === backend.id ? state.settings.backendPort : backend.defaultPort,
+          packages:
+            state.backend?.id === backend.id
+              ? state.settings.packages
+              : backend.packages.filter((p) => p.defaultSelected).map((p) => p.id),
         },
       };
     }
@@ -119,6 +125,18 @@ export function validatePorts(
     return { backend: '前端與後端不能使用同一個連接埠。' };
   }
   return { frontend, backend };
+}
+
+/** Client-side mirror of server/src/stacks/packages.ts (server re-validates). */
+export function validatePackages(backend: BackendOption, database: string, packages: string[]): string | undefined {
+  const chosen = backend.packages.filter((p) => packages.includes(p.id));
+  const hasDatabase = database !== 'none' || chosen.some((p) => p.providesDatabase);
+  const needing = chosen.filter((p) => p.requiresDatabase);
+  if (needing.length && !hasDatabase) {
+    const provider = backend.packages.find((p) => p.providesDatabase);
+    return `${needing.map((p) => p.label).join('、')} 需要資料庫：請選擇資料庫${provider ? `或勾選 ${provider.label}` : ''}。`;
+  }
+  return undefined;
 }
 
 export function validateTargetDir(dir: string): string | undefined {

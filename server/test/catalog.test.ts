@@ -219,6 +219,80 @@ describe.each(combos)('%s', (_label, fe, be) => {
       backend: be,
       buildTool: backend.buildTools[0].id,
       database: 'none',
+      packages: backend.packages.filter((p) => p.defaultSelected).map((p) => p.id),
     });
+  });
+});
+
+describe('spring-boot packages', () => {
+  const ALL = ['validation', 'lombok', 'devtools', 'data-jpa', 'mybatis', 'h2', 'data-redis', 'security', 'springdoc'];
+  const cases = [
+    ['no packages', [], 'none'],
+    ['everything + PostgreSQL', ALL, 'postgresql'],
+    ['everything except H2 + PostgreSQL', ALL.filter((p) => p !== 'h2'), 'postgresql'],
+    ['JPA on H2', ['data-jpa', 'h2'], 'none'],
+    ['MyBatis on PostgreSQL', ['mybatis'], 'postgresql'],
+    ['Security + springdoc', ['security', 'springdoc'], 'none'],
+  ] as const;
+
+  const files = (p: ReturnType<typeof plan>) => new Set(p.fileOps.map((o) => o.destRelPath));
+  const balanced = (xml: string, tag: string) =>
+    (xml.match(new RegExp(`<${tag}>`, 'g')) ?? []).length === (xml.match(new RegExp(`</${tag}>`, 'g')) ?? []).length;
+
+  it.each(
+    cases.flatMap(([name, pkgs, db]) => ['maven', 'gradle'].map((bt) => [name, bt, pkgs, db] as const))
+  )('%s (%s) renders consistent build files and package files', (_name, buildTool, pkgs, database) => {
+    const p = plan('react', 'spring-boot', { buildTool, database, packages: [...pkgs] });
+    for (const op of p.fileOps.filter((o) => o.isTemplate)) {
+      expect(renderedDoc(p, op.destRelPath), op.destRelPath).not.toMatch(PLACEHOLDER);
+    }
+    const build = renderedDoc(p, buildTool === 'maven' ? 'backend/pom.xml' : 'backend/build.gradle');
+    if (buildTool === 'maven') {
+      for (const tag of ['dependency', 'plugin', 'dependencies', 'plugins', 'configuration']) {
+        expect(balanced(build, tag), tag).toBe(true);
+      }
+    }
+    const expectArtifact = (artifact: string, present: boolean) => expect(build.includes(artifact), artifact).toBe(present);
+    expectArtifact('spring-boot-starter-web', true);
+    expectArtifact('spring-boot-starter-actuator', true);
+    expectArtifact('spring-boot-starter-validation', pkgs.includes('validation' as never));
+    expectArtifact('spring-boot-starter-data-jpa', pkgs.includes('data-jpa' as never));
+    expectArtifact('mybatis-spring-boot-starter', pkgs.includes('mybatis' as never));
+    expectArtifact('spring-boot-starter-security', pkgs.includes('security' as never));
+    expectArtifact('spring-security-test', pkgs.includes('security' as never));
+    expectArtifact('springdoc-openapi-starter-webmvc-ui', pkgs.includes('springdoc' as never));
+    expectArtifact('lombok', pkgs.includes('lombok' as never));
+    expectArtifact('flyway-core', database === 'postgresql');
+    // Flyway needs spring-jdbc: JPA / MyBatis bring it, otherwise add the jdbc starter.
+    expectArtifact(
+      'spring-boot-starter-jdbc',
+      database === 'postgresql' && !pkgs.includes('data-jpa' as never) && !pkgs.includes('mybatis' as never)
+    );
+
+    const paths = files(p);
+    const java = 'backend/src/main/java/com/example/demoapp';
+    expect(paths.has(`${java}/config/SecurityConfig.java`)).toBe(pkgs.includes('security' as never));
+    expect(paths.has('backend/src/main/resources/mapper/.gitkeep')).toBe(pkgs.includes('mybatis' as never));
+    expect(paths.has('backend/src/test/java/com/example/demoapp/web/OpenApiDocsTest.java')).toBe(
+      pkgs.includes('springdoc' as never)
+    );
+
+    const yml = renderedDoc(p, 'backend/src/main/resources/application.yml');
+    expect(yml.includes('ddl-auto: validate')).toBe(pkgs.includes('data-jpa' as never) && database === 'postgresql');
+    expect(yml.includes('\nmybatis:')).toBe(pkgs.includes('mybatis' as never));
+    expect(yml.includes('SPRING_DATA_REDIS_HOST')).toBe(pkgs.includes('data-redis' as never));
+
+    const appTest = renderedDoc(p, 'backend/src/test/java/com/example/demoapp/DemoAppApplicationTests.java');
+    if (database === 'postgresql') expect(appTest).toContain('FlywayAutoConfiguration');
+    else if (pkgs.includes('h2' as never)) expect(appTest).toMatch(/^@SpringBootTest$/m);
+
+    const healthTest = renderedDoc(p, 'backend/src/test/java/com/example/demoapp/web/HealthControllerTest.java');
+    expect(healthTest.includes('@Import(SecurityConfig.class)')).toBe(pkgs.includes('security' as never));
+
+    const readme = renderedDoc(p, 'README.md');
+    for (const id of pkgs) {
+      const label = backends.find((b) => b.id === 'spring-boot')!.packages.find((x) => x.id === id)!.label;
+      expect(readme, label).toContain(`**${label}**`);
+    }
   });
 });

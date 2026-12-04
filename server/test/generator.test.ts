@@ -52,6 +52,25 @@ describe('generator end-to-end (file system)', () => {
     expect(() => previewGeneration(baseOptions({ targetDir: tmpRoot, ...ports }))).toThrow(message);
   });
 
+  it.each([
+    [{ packages: ['data-jpa'] }, 'Spring Data JPA 需要資料庫：請選擇資料庫或勾選 H2 Database'],
+    [{ packages: ['mybatis', 'data-jpa'] }, 'Spring Data JPA、MyBatis 需要資料庫'],
+    [{ packages: ['kafka'] }, '不支援套件：kafka'],
+    [{ packages: ['lombok', 'lombok'] }, '不可重複'],
+    [{ packages: 'lombok' as unknown as string[] }, '格式不正確'],
+    [{ backend: 'nestjs', buildTool: 'npm', packages: ['lombok'] }, '不支援套件：lombok'],
+  ])('rejects invalid packages %o', (overrides, message) => {
+    expect(() => previewGeneration(baseOptions({ targetDir: tmpRoot, ...overrides }))).toThrow(message);
+  });
+
+  it.each([
+    [{ packages: ['data-jpa', 'h2'] }],
+    [{ packages: ['data-jpa', 'mybatis'], database: 'postgresql' }],
+    [{ packages: [] }],
+  ])('accepts valid package selections %o', (overrides) => {
+    expect(() => previewGeneration(baseOptions({ targetDir: tmpRoot, ...overrides }))).not.toThrow();
+  });
+
   it('preview does not write any files', () => {
     const options = baseOptions({ targetDir: tmpRoot });
     const result = previewGeneration(options);

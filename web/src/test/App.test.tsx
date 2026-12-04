@@ -84,7 +84,33 @@ describe('ProjectCreator wizard', () => {
       database: 'none',
       frontendPort: 5173,
       backendPort: 3000,
+      packages: [],
     });
+    expect(screen.queryByRole('group', { name: '套件' })).not.toBeInTheDocument();
+  });
+
+  it('lets Spring Boot users pick packages and explains when JPA needs a database', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: '下一步：專案設定' }));
+    expect(screen.getByRole('group', { name: '套件' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Validation/ })).toBeChecked();
+
+    await user.type(screen.getByLabelText('專案名稱'), 'demo-app');
+    await user.type(screen.getByLabelText('目標資料夾（絕對路徑）'), '/tmp/work');
+    await user.click(screen.getByRole('checkbox', { name: /Spring Data JPA/ }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Spring Data JPA 需要資料庫');
+    await user.click(screen.getByRole('button', { name: '下一步：預覽' }));
+    expect(mocks.preview).not.toHaveBeenCalled();
+
+    await user.click(screen.getByLabelText('PostgreSQL'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: /Lombok/ }));
+    await user.click(screen.getByRole('button', { name: '下一步：預覽' }));
+    await screen.findByRole('heading', { name: '3. 預覽並確認' });
+    expect(mocks.preview).toHaveBeenCalledWith(
+      expect.objectContaining({ database: 'postgresql', packages: ['validation', 'data-jpa', 'lombok'] })
+    );
   });
 
   it('pre-fills the default ports, sends custom ports and blocks a port clash', async () => {
@@ -149,6 +175,7 @@ describe('ProjectCreator wizard', () => {
       database: 'none',
       frontendPort: 4200,
       backendPort: 8080,
+      packages: ['validation'],
     });
     expect(document.querySelector('code.path')).toHaveTextContent('/tmp/work/demo-app');
     expect(screen.getByText('git init -q')).toBeInTheDocument();

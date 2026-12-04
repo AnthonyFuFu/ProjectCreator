@@ -9,6 +9,22 @@ export interface StackOption {
   description?: string;
 }
 
+/**
+ * An optional library of a backend (e.g. Spring Data JPA for Spring Boot).
+ * requiresDatabase: only valid with database ≠ none or a package that
+ * providesDatabase (e.g. H2) selected.
+ */
+export interface PackageOption {
+  id: string;
+  label: string;
+  description: string;
+  /** Heading the UI groups the package under. */
+  group: string;
+  defaultSelected?: boolean;
+  requiresDatabase?: boolean;
+  providesDatabase?: boolean;
+}
+
 export interface FrontendOption {
   id: string;
   label: string;
@@ -26,6 +42,8 @@ export interface BackendOption {
   databases: StackOption[];
   /** Conventional HTTP port of the framework (e.g. 8000 for FastAPI). */
   defaultPort: number;
+  /** Optional libraries the user can tick (empty when the backend has none). */
+  packages: PackageOption[];
 }
 
 export interface Catalog {
@@ -47,6 +65,8 @@ export interface GenerateRequestOptions {
    */
   frontendPort?: number;
   backendPort?: number;
+  /** Selected backend package ids; omitted → the backend's default selection. */
+  packages?: string[];
 }
 
 export interface FileTreeEntry {

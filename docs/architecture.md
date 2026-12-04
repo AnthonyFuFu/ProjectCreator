@@ -51,7 +51,9 @@ server/src/
 ├── stacks/
 │   ├── registry.ts          前後端選項目錄（GET /api/catalog）與組合後的 Skills 清單
 │   ├── frontends.ts         各前端框架的說明（供共用文件範本使用）
-│   └── backends.ts          各後端框架的說明、建置工具、資料庫選項與額外範本變數
+│   ├── backends.ts          各後端框架的說明、建置工具、資料庫選項與額外範本變數
+│   ├── springBoot.ts        Spring Boot 可選套件與對應的 pom／build.gradle／yml 內容
+│   └── packages.ts          後端套件選擇的驗證規則
 ├── core/
 │   ├── validation.ts        輸入驗證（專案名稱、groupId、路徑格式）
 │   ├── pathSafety.ts        路徑穿越防護、非空資料夾／符號連結檢查、覆寫保護
@@ -111,6 +113,13 @@ interface GenerateRequestOptions {
 `proxyConfig`）、`/api` 代理目標、後端監聽埠（`application.yml`、`PORT` 預設值、uvicorn `--port`、
 `appsettings.json`／`launchSettings.json`）與 `project.config.json` 的 `ports`。
 `test/catalog.test.ts` 對每種組合（預設與自訂埠）檢查代理目標等於後端監聽埠。
+
+套件：後端可在目錄中提供 `packages`（`PackageOption`：`group`、`defaultSelected`、`requiresDatabase`、
+`providesDatabase`），請求以 `packages` 帶入勾選的 id（未提供時用預設勾選）；`stacks/packages.ts` 驗證
+未知／重複 id 與「需要資料庫」規則（UI 在 `web/src/state/wizard.ts` 有相同檢查）。目前只有 Spring Boot
+提供套件，其相依區塊、`application.yml`、測試設定由 `stacks/springBoot.ts` 產生；選取的套件若有
+`templates/backends/<id>/pkg-<package>/` 資料夾會一併複製到 `backend/`（例如 Security 的 `SecurityConfig`
+與其測試、springdoc 的 OpenAPI 測試）。
 
 新增一種框架只需要：
 1. 在 `templates/frontends/<id>/` 或 `templates/backends/<id>/` 放範本（後端需含 `root/` 的 Skills、

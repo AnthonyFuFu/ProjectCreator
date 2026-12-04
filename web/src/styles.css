@@ -236,6 +236,23 @@ button.link {
   text-decoration: underline;
   font-size: inherit;
 }
+.package-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px 24px;
+  margin: 6px 0;
+}
+.package-group-title {
+  font-weight: 600;
+  font-size: 0.9em;
+  margin-top: 4px;
+}
+label.package {
+  align-items: flex-start;
+}
+label.package input {
+  margin-top: 4px;
+}
 .port-fields > div {
   display: flex;
   flex-direction: column;

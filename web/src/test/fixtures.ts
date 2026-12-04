@@ -16,6 +16,12 @@ export const springBoot: BackendOption = {
     { id: 'postgresql', label: 'PostgreSQL' },
   ],
   defaultPort: 8080,
+  packages: [
+    { id: 'validation', label: 'Validation', description: 'Bean Validation', group: '常用', defaultSelected: true },
+    { id: 'lombok', label: 'Lombok', description: '樣板程式碼', group: '常用' },
+    { id: 'data-jpa', label: 'Spring Data JPA', description: 'JPA', group: '資料存取', requiresDatabase: true },
+    { id: 'h2', label: 'H2 Database', description: '記憶體資料庫', group: '資料存取', providesDatabase: true },
+  ],
 };
 
 export const nestjs: BackendOption = {
@@ -28,6 +34,7 @@ export const nestjs: BackendOption = {
     { id: 'postgresql', label: 'PostgreSQL' },
   ],
   defaultPort: 3000,
+  packages: [],
 };
 
 export const catalog: Catalog = { frontends: [angular, react], backends: [springBoot, nestjs] };

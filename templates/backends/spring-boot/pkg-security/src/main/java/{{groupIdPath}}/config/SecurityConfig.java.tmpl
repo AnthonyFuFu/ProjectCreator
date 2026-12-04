@@ -1,0 +1,36 @@
+package {{groupId}}.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * Starting security setup for the REST API.
+ *
+ * - The health check (and API docs, when enabled) stay public so the frontend
+ *   and monitoring can reach them; every other endpoint requires login.
+ * - HTTP Basic with the user from SPRING_SECURITY_USER_NAME /
+ *   SPRING_SECURITY_USER_PASSWORD; replace with JWT or sessions for production.
+ * - Stateless (no session cookie), so CSRF protection is not needed. Re-enable
+ *   CSRF if you switch to cookie-based sessions.
+ */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/health", "/actuator/health"{{securityPublicPaths}}).permitAll()
+                .anyRequest().authenticated())
+            .httpBasic(Customizer.withDefaults());
+        return http.build();
+    }
+}

@@ -29,20 +29,19 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
-        </dependency>
-{{mavenDbDependencyBlock}}
+        </dependency>{{mavenDependencyBlock}}
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
-        </dependency>
+        </dependency>{{mavenTestDependencyBlock}}
     </dependencies>
 
     <build>
-        <plugins>
+        <plugins>{{mavenCompilerPluginBlock}}
             <plugin>
                 <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
+                <artifactId>spring-boot-maven-plugin</artifactId>{{mavenBootPluginConfig}}
             </plugin>
         </plugins>
     </build>

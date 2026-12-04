@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GenerateRequestOptions, FileTreeEntry } from '../types';
-import { Selection, resolvePorts, skillsFor, stackLabel } from '../stacks/registry';
+import { Selection, resolvePackages, resolvePorts, skillsFor, stackLabel } from '../stacks/registry';
 import { TemplateContext, renderTemplate } from './templateEngine';
 import { deriveGroupId, toJavaPackagePath, toPascalCase } from './validation';
 
@@ -63,6 +63,7 @@ export function buildTemplateContext(
   const groupId = deriveGroupId(options.projectName);
   const pascalName = toPascalCase(options.projectName);
   const ports = resolvePorts(selection, options);
+  const packages = resolvePackages(selection, options);
 
   const base: TemplateContext = {
     projectName: options.projectName,
@@ -73,6 +74,8 @@ export function buildTemplateContext(
     buildTool: options.buildTool,
     database: options.database,
     usePostgresFlag: String(options.database === 'postgresql'),
+    packagesCsv: packages.join(','),
+    packagesJson: JSON.stringify(packages),
     stackId: `${frontend.id}-${backend.id}`,
     stackLabel: stackLabel(selection),
     skillsList: skillsFor(selection)
@@ -175,6 +178,7 @@ export function buildGenerationPlan(
     { abs: path.join(frontendRoot, 'root'), destPrefix: '' },
     { abs: path.join(backendRoot, options.buildTool), destPrefix: 'backend' },
     { abs: path.join(backendRoot, `db-${options.database}`), destPrefix: 'backend' },
+    ...resolvePackages(selection, options).map((p) => ({ abs: path.join(backendRoot, `pkg-${p}`), destPrefix: 'backend' })),
   ];
 
   const fileOps: PlanFileOp[] = [];

@@ -34,6 +34,7 @@ export function getCatalog(): Catalog {
     buildTools: b.buildTools,
     databases: b.databases,
     defaultPort: b.defaultPort,
+    packages: b.packages,
   }));
   return { frontends, backends };
 }
@@ -54,6 +55,12 @@ export function resolvePorts(
     frontendPort: options.frontendPort ?? selection.frontend.defaultPort,
     backendPort: options.backendPort ?? selection.backend.defaultPort,
   };
+}
+
+/** Packages actually used for a request: the explicit list or the backend's defaults, in catalog order. */
+export function resolvePackages(selection: Selection, options: Pick<GenerateRequestOptions, 'packages'>): string[] {
+  const wanted = options.packages ?? selection.backend.packages.filter((p) => p.defaultSelected).map((p) => p.id);
+  return selection.backend.packages.filter((p) => wanted.includes(p.id)).map((p) => p.id);
 }
 
 export function skillsFor(selection: Selection): string[] {

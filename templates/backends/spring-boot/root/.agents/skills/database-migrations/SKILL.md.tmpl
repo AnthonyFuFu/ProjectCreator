@@ -22,13 +22,13 @@ description: 新增或修改資料庫結構（資料表、欄位、索引）時�
 
 ## 操作步驟
 
-1. 確認 `backend/src/main/resources/application.yml` 中
+1. 若使用 Spring Data JPA：確認 `backend/src/main/resources/application.yml` 中
    `spring.jpa.hibernate.ddl-auto` 為 `validate`（不可改為 `update` 或 `create`）。
 2. 於 `backend/src/main/resources/db/migration/` 新增遷移檔，命名為
    `V{編號}__{簡短說明}.sql`（例如 `V1__create_todo_table.sql`），編號遞增且不可
    修改已提交的歷史遷移檔。
 3. 遷移檔內容使用標準 SQL（PostgreSQL 語法），一次只做一件事（建表、加欄位等）。
-4. 新增/修改對應的 JPA Entity 與 Repository，欄位型別需與遷移檔的資料表結構一致。
+4. 新增/修改對應的 JPA Entity 與 Repository（或 MyBatis Mapper），欄位型別需與遷移檔的資料表結構一致。
 5. 新增整合測試驗證遷移與查詢邏輯（建議使用 Testcontainers 啟動暫時的 PostgreSQL，
    見 `.agents/skills/testing-validation/SKILL.md`）。
 6. 更新 `docs/architecture.md` 的資料流/資料庫章節，描述新增的資料表用途。
@@ -49,7 +49,7 @@ description: 新增或修改資料庫結構（資料表、欄位、索引）時�
 ## 完成後檢查
 
 - [ ] 新遷移檔編號正確遞增，且未修改既有遷移檔。
-- [ ] `ddl-auto` 維持 `validate`。
+- [ ] （使用 JPA 時）`ddl-auto` 維持 `validate`。
 - [ ] 後端測試（含資料存取邏輯）已實際執行並通過。
 - [ ] `docs/architecture.md` 已更新資料庫相關說明。
 

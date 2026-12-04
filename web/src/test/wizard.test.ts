@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   initialWizardState,
   toRequestOptions,
+  validatePackages,
   validatePorts,
   validateProjectName,
   validateTargetDir,
@@ -46,6 +47,16 @@ describe('wizardReducer', () => {
     expect(s.frontend?.id).toBe('react');
   });
 
+  it('a different backend brings its default packages; the same backend keeps the selection', () => {
+    let s = wizardReducer(initialWizardState, { type: 'selectStack', frontend: angular, backend: springBoot });
+    expect(s.settings.packages).toEqual(['validation']);
+    s = wizardReducer(s, { type: 'updateSettings', settings: { packages: ['lombok'] } });
+    s = wizardReducer(s, { type: 'selectStack', frontend: react, backend: springBoot });
+    expect(s.settings.packages).toEqual(['lombok']);
+    s = wizardReducer(s, { type: 'selectStack', frontend: react, backend: nestjs });
+    expect(s.settings.packages).toEqual([]);
+  });
+
   it('editing settings invalidates an existing preview', () => {
     let s = wizardReducer(initialWizardState, { type: 'selectStack', frontend: angular, backend: springBoot });
     s = wizardReducer(s, { type: 'showPreview', preview });
@@ -66,6 +77,7 @@ describe('wizardReducer', () => {
       database: 'none',
       frontendPort: 4200,
       backendPort: 8080,
+      packages: ['validation'],
     });
   });
 });
@@ -100,5 +112,16 @@ describe('validatePorts', () => {
   });
   it('rejects the same port for frontend and backend', () => {
     expect(validatePorts(8080, 8080).backend).toBe('前端與後端不能使用同一個連接埠。');
+  });
+});
+
+describe('validatePackages', () => {
+  it('requires a database for JPA unless H2 is selected', () => {
+    expect(validatePackages(springBoot, 'none', ['data-jpa'])).toBe(
+      'Spring Data JPA 需要資料庫：請選擇資料庫或勾選 H2 Database。'
+    );
+    expect(validatePackages(springBoot, 'none', ['data-jpa', 'h2'])).toBeUndefined();
+    expect(validatePackages(springBoot, 'postgresql', ['data-jpa'])).toBeUndefined();
+    expect(validatePackages(springBoot, 'none', ['lombok'])).toBeUndefined();
   });
 });

@@ -3,4 +3,4 @@ SERVER_PORT={{backendDevPort}}
 # 僅於 database = postgresql 時需要：
 SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/{{projectDbName}}
 SPRING_DATASOURCE_USERNAME=postgres
-SPRING_DATASOURCE_PASSWORD=CHANGE_ME
+SPRING_DATASOURCE_PASSWORD=CHANGE_ME{{springEnvExtra}}

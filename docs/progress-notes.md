@@ -113,6 +113,16 @@
     （5173→8080）、React → Spring Boot Gradle（自訂 5300→9090）。Angular 受本機 Node 24.14 限制無法啟動
     `ng serve`，由自動測試檢查其設定；ASP.NET Core 仍未實際執行（無 .NET SDK）。
 
+- [x] **Spring Boot 可選常用套件**（2026-12-04）：
+  - 可勾選 Validation（預設）、Lombok、DevTools、Spring Data JPA、MyBatis（3.0.5）、H2、Spring Data Redis、
+    Spring Security、springdoc-openapi（2.8.17，Swagger UI）；Spring Web 與 Actuator 固定內建。
+  - 資料庫選項改為只負責驅動、連線設定與 Flyway；JPA／MyBatis 改為套件，需要 PostgreSQL 或 H2
+    （伺服器與 UI 都會檢查）。
+  - Security 附 `SecurityConfig`（`/api/health`、Swagger 公開，其餘需 HTTP Basic）與測試，確保前端仍可呼叫健康檢查。
+  - 驗證：Maven／Gradle × 多種套件組合（全選 + PostgreSQL、JPA + H2、MyBatis + PostgreSQL、MyBatis + H2 + Redis、
+    Security + springdoc）皆通過建置與測試；另加入使用 Lombok 的類別確認註解處理器在兩種建置工具都生效；
+    實際啟動 Security + springdoc（經前端代理 `/api/health` 為 UP、其他 API 401、Swagger UI 200）與 JPA + H2。
+
 ## 尚未完成（下一步）
 
 1. **ASP.NET Core 範本尚未實際建置驗證**：本機沒有 .NET SDK，範本只通過了結構與變數檢查；
@@ -121,6 +131,28 @@
    API 層級冒煙測試）。
 3. 可考慮的改進：驗證前先檢查本機 Node／JDK 版本並提早提示；生成紀錄持久化以便重啟後仍可下載。
 4. 清理暫存資源（見下方，位於先前的 Windows 開發機）。
+
+## 待辦（延後處理）
+
+### 生成專案時可勾選社群 Agent Skills（2026-12-04 提出，暫緩）
+
+需求：參考 <https://university.tenten.co/t/github-agent-skills-30-3d-ui/2571>（30 個 UI／3D／動畫相關
+Skills），讓使用者在產生專案時勾選要加入的 Skills。
+
+已查到的狀況（2026-12-04）：
+- 文章列出的 30 個連結中，只有 7 個存在於 GitHub，且皆為 MIT 授權、仍在維護：
+  `oso95/scroll-world`、`nateherkai/scroll-craft`、`MengTo/Skills`、`nextlevelbuilder/ui-ux-pro-max-skill`、
+  `Leonxlnx/taste-skill`、`emilkowalski/skills`、`jakubkrehel/skills`。
+- 其餘 23 個連結回應 404（例如 `anthropics/frontend-design`、`gsap/gsap-skills`、`hue/hue`），
+  文章連結可能未經查證。官方來源（如 `anthropics/skills` 內的 frontend-design、GSAP 官方）尚待確認，
+  不要用猜的網址（可能是冒名 repo）。
+
+建議做法（尚未實作）：
+1. 先逐一檢視上述 7 個 repo 的內容（SKILL.md、是否含可執行腳本），決定收錄哪些，並鎖定 commit SHA。
+2. 在目錄中新增「社群 Skills」選項（UI 勾選），產生的專案附 `scripts/skills/install.sh|ps1`，由使用者
+   檢視後自行執行，把選定 repo（鎖定 SHA）中的 Skill 資料夾放進 `.agents/skills/`；README 列出來源、
+   授權與「Skills 是可執行指令，安裝前請先檢視」的提醒。ProjectCreator 產生時不自動下載。
+3. 若改為直接收錄內容到範本，需保留 MIT 授權聲明並承擔後續同步更新。
 
 ## 暫存資源（不在版本控制內，位於先前的 Windows 開發機）
 

@@ -5,12 +5,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 /**
  * Smoke test that the Spring application context starts successfully.
- * Datasource/JPA/Flyway auto-configuration is intentionally excluded here so
- * this test does not require a reachable database right after generation.
+ * Auto-configuration that needs an external database (PostgreSQL datasource,
+ * JPA, Flyway) is excluded here so this test passes right after generation.
  * Add Testcontainers-based integration tests (see
  * .agents/skills/testing-validation/SKILL.md) for real data-layer coverage.
  */
-@SpringBootTest(properties = "spring.autoconfigure.exclude={{applicationTestsExcludeProperty}}")
+{{springBootTestAnnotation}}
 class {{pascalName}}ApplicationTests {
 
     @Test

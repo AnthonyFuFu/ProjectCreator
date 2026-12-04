@@ -1,0 +1,37 @@
+package {{groupId}}.config;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import {{groupId}}.web.HealthController;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(HealthController.class)
+@Import(SecurityConfig.class)
+class SecurityConfigTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void healthEndpointIsPublic() throws Exception {
+        mockMvc.perform(get("/api/health")).andExpect(status().isOk());
+    }
+
+    @Test
+    void otherEndpointsRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/api/anything-else")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser
+    void authenticatedUsersPassTheSecurityFilter() throws Exception {
+        // No controller is mapped here, so passing security ends in 404.
+        mockMvc.perform(get("/api/anything-else")).andExpect(status().isNotFound());
+    }
+}

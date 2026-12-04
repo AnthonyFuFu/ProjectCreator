@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 import { Selection, resolvePorts, resolveSelection } from '../stacks/registry';
+import { assertValidPackages } from '../stacks/packages';
 import { ValidationError, assertValidPortPair, assertValidProjectName } from './validation';
 import { resolveSafeOutputPath, assertWithinRoot } from './pathSafety';
 import { buildGenerationPlan, toFileTreeEntries } from './fileTree';
@@ -40,6 +41,7 @@ function validateOptions(options: GenerateRequestOptions): Selection {
   }
   const ports = resolvePorts(selection, options);
   assertValidPortPair(ports.frontendPort, ports.backendPort);
+  assertValidPackages(selection, options);
   return selection;
 }
 
