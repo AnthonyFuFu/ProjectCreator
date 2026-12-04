@@ -56,11 +56,11 @@ npm install            # 安裝 server/ 與 web/ 兩個 workspace 的相依套�
 # 終端機 1：生成服務（預設 http://127.0.0.1:4000）
 npm run dev:server
 
-# 終端機 2：網頁介面（預設 http://localhost:5173，/api 會代理到生成服務）
+# 終端機 2：網頁介面（預設 http://localhost:4100，/api 會代理到生成服務）
 npm run dev:web
 ```
 
-開啟 <http://localhost:5173>，依序完成：
+開啟 <http://localhost:4100>，依序完成：
 
 1. **選擇技術架構**
 2. **專案設定**：專案名稱（小寫英文開頭，可含小寫英數字與 `-`）、目標資料夾（已存在的絕對路徑）、
@@ -76,6 +76,7 @@ npm run dev:web
 |---|---|---|
 | `PORT` | `4000` | 生成服務的連接埠 |
 | `HOST` | `127.0.0.1` | 生成服務綁定的位址（**不建議**改成對外位址，見下方安全說明） |
+| `PROJECT_CREATOR_WEB_PORT` | `4100` | 網頁介面（`web/` 開發伺服器）的連接埠；刻意避開產生專案常用的 4200、5173、3000、8000、8080 |
 | `PROJECT_CREATOR_API` | `http://127.0.0.1:4000` | `web/` 開發伺服器代理 `/api` 的目標 |
 | `PROJECT_CREATOR_PYTHON` | PATH 上最新的 `python3.x` | 驗證 FastAPI 後端時用來建立 `.venv` 的 Python（需 ≥ 3.11） |
 
