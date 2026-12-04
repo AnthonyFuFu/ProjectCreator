@@ -1,7 +1,7 @@
 import type { BackendOption, Catalog, FrontendOption, GenerationState, PreviewResult } from '../api/types';
 
-export const angular: FrontendOption = { id: 'angular', label: 'Angular', description: 'Angular 22' };
-export const react: FrontendOption = { id: 'react', label: 'React', description: 'React 19' };
+export const angular: FrontendOption = { id: 'angular', label: 'Angular', description: 'Angular 22', defaultPort: 4200 };
+export const react: FrontendOption = { id: 'react', label: 'React', description: 'React 19', defaultPort: 5173 };
 
 export const springBoot: BackendOption = {
   id: 'spring-boot',
@@ -15,6 +15,7 @@ export const springBoot: BackendOption = {
     { id: 'none', label: '不使用資料庫' },
     { id: 'postgresql', label: 'PostgreSQL' },
   ],
+  defaultPort: 8080,
 };
 
 export const nestjs: BackendOption = {
@@ -26,6 +27,7 @@ export const nestjs: BackendOption = {
     { id: 'none', label: '不使用資料庫' },
     { id: 'postgresql', label: 'PostgreSQL' },
   ],
+  defaultPort: 3000,
 };
 
 export const catalog: Catalog = { frontends: [angular, react], backends: [springBoot, nestjs] };

@@ -1,0 +1,20 @@
+import { defineConfig } from 'vitest/config';
+import vue from '@vitejs/plugin-vue';
+
+// During development, /api/* is proxied to the {{backendLabel}} backend on port
+// {{backendDevPort}}, so the frontend always calls relative URLs (see docs/architecture.md).
+// strictPort: fail instead of silently moving to another port.
+export default defineConfig({
+  plugins: [vue()],
+  server: {
+    port: {{frontendDevPort}},
+    strictPort: true,
+    proxy: {
+      '/api': { target: 'http://localhost:{{backendDevPort}}', changeOrigin: true },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+  },
+});

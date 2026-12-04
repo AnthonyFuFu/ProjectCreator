@@ -25,7 +25,10 @@
 | Python 3.11+ + FastAPI | pip + venv | pytest + TestClient | SQLAlchemy 2 + Alembic |
 | C# + ASP.NET Core（.NET 10 LTS） | dotnet CLI | xUnit v3 + WebApplicationFactory | EF Core + Npgsql |
 
-所有後端都監聽 8080 並提供 `GET /api/health`，因此任何前端的 `/api` 代理設定都通用。
+所有後端都提供 `GET /api/health`。產生時可設定前後端連接埠，預設為各框架慣用的埠
+（Angular 4200、React／Vue 5173；Spring Boot 8080、NestJS／Express 3000、FastAPI 8000、
+ASP.NET Core 8080），前端開發伺服器的 `/api` 代理會自動指向所選的後端埠，前後端可直接互相呼叫
+（測試會對每種組合檢查代理目標與後端實際監聽的埠一致）。
 可選項目由 `server/src/stacks/frontends.ts`、`server/src/stacks/backends.ts` 定義
 （`GET /api/catalog`），範本分層組合（共用文件＋前端層＋後端層），新增框架不需修改 UI。
 

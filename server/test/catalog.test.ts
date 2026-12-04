@@ -18,7 +18,7 @@ const FRONTEND_MARKERS: Record<string, string[]> = {
   vue: ['frontend/src/App.vue', 'frontend/src/env.d.ts'],
 };
 const BACKEND_MARKERS: Record<string, string[]> = {
-  'spring-boot': ['backend/src/main/resources/application.yml'],
+  'spring-boot': ['backend/src/main/resources/application.yml', 'backend/.settings/org.eclipse.core.resources.prefs'],
   nestjs: ['backend/nest-cli.json', 'backend/src/app.module.ts'],
   express: ['backend/src/app.ts', 'backend/src/server.ts'],
   fastapi: ['backend/app/main.py', 'backend/requirements.txt'],
@@ -40,6 +40,44 @@ const BACKEND_WORDS: Record<string, string> = {
   fastapi: 'FastAPI',
   aspnetcore: 'ASP.NET Core',
 };
+
+/** Where each frontend's dev server listens and where its /api proxy points. */
+function frontendPorts(fe: string, doc: (dest: string) => string): { listen: number; proxyTarget: string } {
+  if (fe === 'angular') {
+    const serve = JSON.parse(doc('frontend/angular.json')).projects['demo-app-frontend'].architect.serve;
+    expect(serve.options.proxyConfig).toBe('proxy.conf.json');
+    return { listen: serve.options.port, proxyTarget: JSON.parse(doc('frontend/proxy.conf.json'))['/api'].target };
+  }
+  const vite = doc('frontend/vite.config.ts');
+  expect(vite).toContain('strictPort: true');
+  return {
+    listen: Number(/\bport: (\d+)/.exec(vite)![1]),
+    proxyTarget: /'\/api': \{ target: '([^']+)'/.exec(vite)![1],
+  };
+}
+
+/** Port each backend listens on when started with its documented run command. */
+function backendListenPorts(be: string, doc: (dest: string) => string, runCommand: string): number[] {
+  switch (be) {
+    case 'spring-boot':
+      return [Number(/^server:\n {2}port: (\d+)/m.exec(doc('backend/src/main/resources/application.yml'))![1])];
+    case 'nestjs':
+      return [Number(/process\.env\.PORT \?\? (\d+)/.exec(doc('backend/src/main.ts'))![1])];
+    case 'express':
+      return [Number(/process\.env\.PORT \?\? (\d+)/.exec(doc('backend/src/server.ts'))![1])];
+    case 'fastapi':
+      return [Number(/--port (\d+)/.exec(runCommand)![1])];
+    case 'aspnetcore': {
+      const api = 'backend/src/DemoApp.Api';
+      return [
+        Number(/localhost:(\d+)/.exec(JSON.parse(doc(`${api}/appsettings.json`)).Urls)![1]),
+        Number(/localhost:(\d+)/.exec(JSON.parse(doc(`${api}/Properties/launchSettings.json`)).profiles['DemoApp.Api'].applicationUrl)![1]),
+      ];
+    }
+    default:
+      throw new Error(`no port check for backend ${be}`);
+  }
+}
 
 const frontends = listFrontendProfiles();
 const backends = listBackendProfiles();
@@ -149,6 +187,28 @@ describe.each(combos)('%s', (_label, fe, be) => {
     }
     expect(renderedDoc(p, 'AGENTS.md')).toContain(BACKEND_WORDS[be]);
     expect(renderedDoc(p, 'docs/architecture.md')).toContain(frontends.find((f) => f.id === fe)!.label);
+  });
+
+  it.each([
+    ['default ports', {}],
+    ['custom ports', { frontendPort: 4321, backendPort: 9123 }],
+  ] as const)('wires the frontend /api proxy to the port the backend listens on (%s)', (_name, ports) => {
+    const frontend = frontends.find((f) => f.id === fe)!;
+    const expected = {
+      frontend: (ports as Partial<GenerateRequestOptions>).frontendPort ?? frontend.defaultPort,
+      backend: (ports as Partial<GenerateRequestOptions>).backendPort ?? backend.defaultPort,
+    };
+    for (const buildTool of backend.buildTools.map((b) => b.id)) {
+      const p = plan(fe, be, { ...ports, buildTool });
+      const doc = (dest: string) => renderedDoc(p, dest);
+      const fePorts = frontendPorts(fe, doc);
+      expect(fePorts.listen).toBe(expected.frontend);
+      expect(fePorts.proxyTarget).toBe(`http://localhost:${expected.backend}`);
+      for (const port of backendListenPorts(be, doc, p.context.backendRunCommand)) {
+        expect(port, `${be}/${buildTool}`).toBe(expected.backend);
+      }
+      expect(JSON.parse(doc('project.config.json')).ports).toEqual(expected);
+    }
   });
 
   it('records the selection in project.config.json', () => {

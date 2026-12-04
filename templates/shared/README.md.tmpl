@@ -28,7 +28,7 @@ cd backend
 {{backendRunCommand}}
 ```
 
-後端預設監聽 `http://localhost:8080`。
+後端監聽 `http://localhost:{{backendDevPort}}`。
 
 ### 前端
 
@@ -38,8 +38,14 @@ npm install
 npm start
 ```
 
-前端開發伺服器預設監聽 `http://localhost:{{frontendDevPort}}`，並已設定把 `/api/*` 代理到
-後端 `http://localhost:8080`（見 `{{frontendProxyConfig}}`）；正式環境請以反向代理提供相同路徑。
+前端開發伺服器監聽 `http://localhost:{{frontendDevPort}}`，並已設定把 `/api/*` 代理到
+後端 `http://localhost:{{backendDevPort}}`（見 `{{frontendProxyConfig}}`），前端程式一律呼叫相對路徑
+`/api/…`，開發時不需要處理 CORS；正式環境請以反向代理提供相同路徑。
+
+前後端都啟動後，開啟 `http://localhost:{{frontendDevPort}}`，畫面應顯示後端健康狀態 `UP`；
+也可以用 `curl http://localhost:{{frontendDevPort}}/api/health` 確認代理是否通。
+
+> 要改連接埠時，後端與 `{{frontendProxyConfig}}` 的代理目標必須一起改（埠號紀錄於 `project.config.json`）。
 
 ## 測試
 

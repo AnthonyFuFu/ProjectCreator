@@ -13,6 +13,9 @@ export interface ProjectSettings {
   targetDir: string;
   buildTool: string;
   database: string;
+  /** Dev-server port of the generated frontend; its /api proxy targets backendPort. */
+  frontendPort: number;
+  backendPort: number;
 }
 
 export interface WizardState {
@@ -34,7 +37,7 @@ export type WizardAction =
 
 export const initialWizardState: WizardState = {
   step: 'stack',
-  settings: { projectName: '', targetDir: '', buildTool: '', database: '' },
+  settings: { projectName: '', targetDir: '', buildTool: '', database: '', frontendPort: 0, backendPort: 0 },
 };
 
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
@@ -55,6 +58,11 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
           ...state.settings,
           buildTool: keep(state.settings.buildTool, backend.buildTools),
           database: keep(state.settings.database, backend.databases),
+          // A different framework brings its own conventional port; re-selecting
+          // the same one keeps whatever port the user typed.
+          frontendPort:
+            state.frontend?.id === frontend.id ? state.settings.frontendPort : frontend.defaultPort,
+          backendPort: state.backend?.id === backend.id ? state.settings.backendPort : backend.defaultPort,
         },
       };
     }
@@ -88,6 +96,29 @@ export function validateProjectName(name: string): string | undefined {
     return '只能使用小寫英文字母開頭，接續小寫英數字與連字號（-），長度 2-64。';
   }
   return undefined;
+}
+
+export const MIN_PORT = 1024;
+export const MAX_PORT = 65535;
+
+function validatePort(port: number): string | undefined {
+  if (!Number.isInteger(port) || port < MIN_PORT || port > MAX_PORT) {
+    return `請輸入 ${MIN_PORT}–${MAX_PORT} 之間的整數。`;
+  }
+  return undefined;
+}
+
+/** Client-side mirror of assertValidPortPair in server/src/core/validation.ts. */
+export function validatePorts(
+  frontendPort: number,
+  backendPort: number
+): { frontend?: string; backend?: string } {
+  const frontend = validatePort(frontendPort);
+  const backend = validatePort(backendPort);
+  if (!frontend && !backend && frontendPort === backendPort) {
+    return { backend: '前端與後端不能使用同一個連接埠。' };
+  }
+  return { frontend, backend };
 }
 
 export function validateTargetDir(dir: string): string | undefined {

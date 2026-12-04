@@ -12,7 +12,8 @@ import { TemplateContext } from '../core/templateEngine';
  *   fragments/*.md     → template variables `backend<Name>` used by shared docs
  *                        (`name.db-<database>.md` is only used for that database)
  *
- * Every backend listens on port 8080 so all frontends can share one /api proxy.
+ * The backend listens on the user-chosen port (default: the framework's
+ * conventional port) and the frontend's /api proxy is generated to target it.
  */
 export interface BackendProfile {
   id: string;
@@ -20,6 +21,8 @@ export interface BackendProfile {
   description: string;
   buildTools: StackOption[];
   databases: StackOption[];
+  /** Conventional port, pre-filled in the UI (user may change it). */
+  defaultPort: number;
   /** Backend-specific Skill folders shipped in root/.agents/skills/. */
   skills: string[];
   /** Main Skill an agent should read for backend work. */
@@ -99,11 +102,52 @@ function springBootContext(options: GenerateRequestOptions, base: TemplateContex
     : 'org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration';
 
   return {
+    springBuildCheck: options.buildTool === 'gradle'
+      ? './gradlew -v     # Gradle：確認可以啟動（會下載 Gradle 本體至 ~/.gradle/wrapper，需一次網路）'
+      : './mvnw -v        # Maven：確認可以啟動（會下載 Maven 本體至 ~/.m2/wrapper，需一次網路）',
+    springIdeImport: springIdeImport(options.buildTool),
     datasourceYamlBlock,
     mavenDbDependencyBlock,
     gradleDbDependencyBlock,
     applicationTestsExcludeProperty,
   };
+}
+
+/**
+ * README steps for importing the backend into IntelliJ IDEA, Eclipse and STS.
+ * The backend/ folder is a standalone Maven/Gradle project, so it is always
+ * the folder to import (the project root holds the frontend too).
+ */
+function springIdeImport(buildTool: string): string {
+  const gradle = buildTool === 'gradle';
+  const lines = gradle
+    ? [
+        '- **IntelliJ IDEA**：File → Open → 選擇 `backend/build.gradle` → Open as Project。',
+        '  到 Settings → Build Tools → Gradle 確認「Distribution」為 Wrapper、「Gradle JVM」為 JDK 17 以上',
+        '  （Gradle 9 本身需要 17+；編譯會依 toolchain 使用 JDK 21）。',
+        '- **Eclipse**（需含 Buildship，Eclipse IDE for Java Developers 已內建）：',
+        '  File → Import → Gradle → Existing Gradle Project → Project root directory 選 `backend/`，',
+        '  其餘維持預設（Gradle Wrapper）→ Finish。',
+        '- **Spring Tools (STS)**：同 Eclipse 的匯入方式；匯入後可在 Boot Dashboard 看到並啟動應用程式。',
+        '- 修改 `build.gradle` 後：IDEA 按 Gradle 工具視窗的 Reload；Eclipse／STS 在專案上右鍵 → Gradle → Refresh Gradle Project。',
+      ]
+    : [
+        '- **IntelliJ IDEA**：File → Open → 選擇 `backend/pom.xml` → Open as Project。',
+        '- **Eclipse**（需含 m2e，Eclipse IDE for Java Developers 已內建）：',
+        '  File → Import → Maven → Existing Maven Projects → Root Directory 選 `backend/` → 勾選 `pom.xml` → Finish。',
+        '- **Spring Tools (STS)**：同 Eclipse 的匯入方式；匯入後可在 Boot Dashboard 看到並啟動應用程式。',
+        '- 修改 `pom.xml` 後：IDEA 按 Maven 工具視窗的 Reload；Eclipse／STS 在專案上右鍵 → Maven → Update Project（Alt+F5）。',
+      ];
+  return [
+    '請匯入 `backend/` 資料夾（它是獨立的 ' + (gradle ? 'Gradle' : 'Maven') + ' 專案；專案根目錄另含前端，不是建置專案）。',
+    '',
+    ...lines,
+    '- 專案 JDK 請設為 **JDK 21**：IDEA 在 File → Project Structure → SDK；Eclipse／STS 在',
+    '  Preferences → Java → Installed JREs 加入 JDK 21（STS 已內建 JDK 21）。',
+    '- 啟動：執行 `{{pascalName}}Application` 的 `main`（IDEA 點行號旁的綠色箭頭；Eclipse 右鍵 →',
+    '  Run As → Java Application 或 Spring Boot App），測試可直接在 IDE 中執行 JUnit 5。',
+    '- 原始碼編碼為 UTF-8（Eclipse 由 `backend/.settings/org.eclipse.core.resources.prefs` 設定）。',
+  ].join('\n');
 }
 
 /** JSON dependency lines appended inside a package.json "dependencies" block. */
@@ -114,6 +158,7 @@ function npmDeps(entries: [string, string][]): string {
 const BACKENDS: Record<string, BackendProfile> = {
   'spring-boot': {
     id: 'spring-boot',
+    defaultPort: 8080,
     label: 'Java + Spring Boot',
     description: 'Java 21 + Spring Boot 3.5（REST Controller、JUnit 5），建置工具可選 Maven 或 Gradle。',
     buildTools: [
@@ -138,6 +183,7 @@ const BACKENDS: Record<string, BackendProfile> = {
 
   nestjs: {
     id: 'nestjs',
+    defaultPort: 3000,
     label: 'Node.js + NestJS',
     description: 'TypeScript + NestJS 12（ESM、Module／Controller／Provider、Vitest 單元測試），PostgreSQL 使用 TypeORM。',
     buildTools: [{ id: 'npm', label: 'npm', description: 'Node.js 套件管理（npm scripts）' }],
@@ -175,6 +221,7 @@ const BACKENDS: Record<string, BackendProfile> = {
 
   express: {
     id: 'express',
+    defaultPort: 3000,
     label: 'Node.js + Express',
     description: 'TypeScript + Express 5（Router 分層、Vitest + supertest 測試），PostgreSQL 使用 node-postgres 與 node-pg-migrate。',
     buildTools: [{ id: 'npm', label: 'npm', description: 'Node.js 套件管理（npm scripts）' }],
@@ -210,6 +257,7 @@ const BACKENDS: Record<string, BackendProfile> = {
 
   fastapi: {
     id: 'fastapi',
+    defaultPort: 8000,
     label: 'Python + FastAPI',
     description: 'Python 3.11+ + FastAPI（APIRouter、pytest + TestClient），PostgreSQL 使用 SQLAlchemy 2 + Alembic。',
     buildTools: [{ id: 'pip', label: 'pip + venv', description: '以 Python 虛擬環境（.venv）與 pip 安裝相依套件' }],
@@ -226,7 +274,7 @@ const BACKENDS: Record<string, BackendProfile> = {
     docsUrl: 'https://fastapi.tiangolo.com',
     testCommand: () =>
       'python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-dev.txt && .venv/bin/python -m pytest',
-    runCommand: () => '.venv/bin/python -m uvicorn app.main:app --reload --port 8080',
+    runCommand: () => '.venv/bin/python -m uvicorn app.main:app --reload --port {{backendDevPort}}',
     extraContext: (options) => ({
       fastapiDbRequirements:
         options.database === 'postgresql'
@@ -237,6 +285,7 @@ const BACKENDS: Record<string, BackendProfile> = {
 
   aspnetcore: {
     id: 'aspnetcore',
+    defaultPort: 8080,
     label: '.NET (ASP.NET Core)',
     description: 'C# + ASP.NET Core Web API（.NET 10 LTS、xUnit + WebApplicationFactory），PostgreSQL 使用 EF Core + Npgsql。',
     buildTools: [{ id: 'dotnet', label: 'dotnet CLI', description: '.NET SDK 內建的建置與測試工具' }],

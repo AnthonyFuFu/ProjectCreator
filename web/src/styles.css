@@ -169,6 +169,7 @@ code.path {
   padding: 0;
 }
 input[type='text'],
+input[type='number'],
 input:not([type]) {
   font: inherit;
   padding: 8px 10px;
@@ -226,6 +227,22 @@ a.button {
 button.secondary {
   background: transparent;
   color: var(--accent);
+}
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  font-size: inherit;
+}
+.port-fields > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.port-fields input {
+  max-width: 160px;
 }
 button:disabled {
   opacity: 0.5;

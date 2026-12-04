@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
-import { Selection, resolveSelection } from '../stacks/registry';
-import { ValidationError, assertValidProjectName } from './validation';
+import { Selection, resolvePorts, resolveSelection } from '../stacks/registry';
+import { ValidationError, assertValidPortPair, assertValidProjectName } from './validation';
 import { resolveSafeOutputPath, assertWithinRoot } from './pathSafety';
 import { buildGenerationPlan, toFileTreeEntries } from './fileTree';
 import {
@@ -38,6 +38,8 @@ function validateOptions(options: GenerateRequestOptions): Selection {
   if (!backend.databases.some((d) => d.id === options.database)) {
     throw new ValidationError(`後端 ${backend.label} 不支援資料庫選項：${options.database}`);
   }
+  const ports = resolvePorts(selection, options);
+  assertValidPortPair(ports.frontendPort, ports.backendPort);
   return selection;
 }
 
@@ -61,6 +63,10 @@ export function previewGeneration(options: GenerateRequestOptions): PreviewResul
     `建置／測試驗證需要本機環境：後端 ${selection.backend.requirements}；前端 ${
       selection.frontend.id === 'angular' ? 'Node.js ≥ 22.22.3 或 ≥ 24.15.0' : 'Node.js ≥ 22.12'
     }。`
+  );
+  const ports = resolvePorts(selection, options);
+  warnings.push(
+    `前後端串接：前端開發伺服器 http://localhost:${ports.frontendPort} 會把 /api/* 代理到後端 http://localhost:${ports.backendPort}，前端程式一律呼叫相對路徑 /api/…。`
   );
   if (options.buildTool === 'gradle') {
     warnings.push('Gradle 選項內含 Gradle Wrapper，首次建置仍需要網路下載 Gradle 發行版快取。');

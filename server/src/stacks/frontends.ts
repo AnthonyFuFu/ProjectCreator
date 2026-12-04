@@ -14,8 +14,8 @@ export interface FrontendProfile {
   description: string;
   /** Name of the framework-specific Skill folder under .agents/skills/. */
   skill: string;
-  /** Default dev-server port of the generated frontend. */
-  devPort: string;
+  /** Conventional dev-server port, pre-filled in the UI (user may change it). */
+  defaultPort: number;
   /** Short description of the dev server, used in the architecture diagram. */
   devServer: string;
   /** Where the dev-time /api proxy is configured (relative to project root). */
@@ -38,7 +38,7 @@ const FRONTENDS: Record<string, FrontendProfile> = {
     label: 'Angular',
     description: 'Angular 22（standalone components、Signals），Vitest 單元測試。',
     skill: 'angular-frontend',
-    devPort: '4200',
+    defaultPort: 4200,
     devServer: 'ng serve',
     proxyConfig: 'frontend/proxy.conf.json',
     summary: 'Angular 前端（standalone components、Signals，Vitest 單元測試）',
@@ -60,7 +60,7 @@ const FRONTENDS: Record<string, FrontendProfile> = {
     label: 'React',
     description: 'React 19 + Vite 8 + TypeScript（函式元件與 Hooks），Vitest + Testing Library。',
     skill: 'react-frontend',
-    devPort: '5173',
+    defaultPort: 5173,
     devServer: 'Vite dev server',
     proxyConfig: 'frontend/vite.config.ts',
     summary: 'React 前端（Vite + TypeScript、函式元件與 Hooks，Vitest + Testing Library 單元測試）',
@@ -82,7 +82,7 @@ const FRONTENDS: Record<string, FrontendProfile> = {
     label: 'Vue',
     description: 'Vue 3.5 + Vite 8 + TypeScript（`<script setup>`、Composition API），Vitest + Vue Test Utils。',
     skill: 'vue-frontend',
-    devPort: '5173',
+    defaultPort: 5173,
     devServer: 'Vite dev server',
     proxyConfig: 'frontend/vite.config.ts',
     summary: 'Vue 3 前端（Vite + TypeScript、`<script setup>` 與 Composition API，Vitest + Vue Test Utils 單元測試）',

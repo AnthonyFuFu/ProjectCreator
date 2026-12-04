@@ -13,6 +13,8 @@ export interface FrontendOption {
   id: string;
   label: string;
   description: string;
+  /** Conventional dev-server port of the framework (e.g. 4200 for Angular). */
+  defaultPort: number;
 }
 
 /**
@@ -28,6 +30,8 @@ export interface BackendOption {
   description: string;
   buildTools: StackOption[];
   databases: StackOption[];
+  /** Conventional HTTP port of the framework (e.g. 8000 for FastAPI). */
+  defaultPort: number;
 }
 
 export interface Catalog {
@@ -42,6 +46,13 @@ export interface GenerateRequestOptions {
   targetDir: string;
   buildTool: string;
   database: string;
+  /**
+   * Dev-server port of the generated frontend and listen port of the
+   * generated backend. The frontend's /api proxy always targets backendPort.
+   * Optional in the API: omitted values fall back to the catalog defaults.
+   */
+  frontendPort?: number;
+  backendPort?: number;
 }
 
 export interface FileTreeEntry {

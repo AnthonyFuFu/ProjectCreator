@@ -66,3 +66,21 @@ export function toPascalCase(projectName: string): string {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join('');
 }
+
+/** Ports the generated dev servers may use: unprivileged, valid TCP ports. */
+export const MIN_PORT = 1024;
+export const MAX_PORT = 65535;
+
+export function assertValidPort(port: unknown, label: string): void {
+  if (typeof port !== 'number' || !Number.isInteger(port) || port < MIN_PORT || port > MAX_PORT) {
+    throw new ValidationError(`${label}連接埠必須是 ${MIN_PORT}–${MAX_PORT} 之間的整數。`);
+  }
+}
+
+export function assertValidPortPair(frontendPort: number, backendPort: number): void {
+  assertValidPort(frontendPort, '前端');
+  assertValidPort(backendPort, '後端');
+  if (frontendPort === backendPort) {
+    throw new ValidationError('前端與後端不能使用同一個連接埠。');
+  }
+}

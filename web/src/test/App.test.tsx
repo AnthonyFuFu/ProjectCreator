@@ -82,7 +82,35 @@ describe('ProjectCreator wizard', () => {
       targetDir: '/tmp/work',
       buildTool: 'npm',
       database: 'none',
+      frontendPort: 5173,
+      backendPort: 3000,
     });
+  });
+
+  it('pre-fills the default ports, sends custom ports and blocks a port clash', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: '下一步：專案設定' }));
+    const fePort = screen.getByLabelText('前端（Angular）');
+    const bePort = screen.getByLabelText('後端（Java + Spring Boot）');
+    expect(fePort).toHaveValue(4200);
+    expect(bePort).toHaveValue(8080);
+    expect(screen.getByRole('note')).toHaveTextContent('http://localhost:4200 會把 /api/* 代理到後端 http://localhost:8080');
+
+    await user.type(screen.getByLabelText('專案名稱'), 'demo-app');
+    await user.type(screen.getByLabelText('目標資料夾（絕對路徑）'), '/tmp/work');
+    await user.clear(bePort);
+    await user.type(bePort, '4200');
+    expect(screen.getByText('前端與後端不能使用同一個連接埠。')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '下一步：預覽' }));
+    expect(mocks.preview).not.toHaveBeenCalled();
+
+    await user.clear(bePort);
+    await user.type(bePort, '9090');
+    expect(screen.getByRole('note')).toHaveTextContent('代理到後端 http://localhost:9090');
+    await user.click(screen.getByRole('button', { name: '下一步：預覽' }));
+    await screen.findByRole('heading', { name: '3. 預覽並確認' });
+    expect(mocks.preview).toHaveBeenCalledWith(expect.objectContaining({ frontendPort: 4200, backendPort: 9090 }));
   });
 
   it('blocks preview while settings are invalid and shows the reason', async () => {
@@ -119,6 +147,8 @@ describe('ProjectCreator wizard', () => {
       targetDir: '/tmp/work',
       buildTool: 'gradle',
       database: 'none',
+      frontendPort: 4200,
+      backendPort: 8080,
     });
     expect(document.querySelector('code.path')).toHaveTextContent('/tmp/work/demo-app');
     expect(screen.getByText('git init -q')).toBeInTheDocument();

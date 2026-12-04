@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GenerateRequestOptions, FileTreeEntry } from '../types';
-import { Selection, skillsFor, stackLabel } from '../stacks/registry';
+import { Selection, resolvePorts, skillsFor, stackLabel } from '../stacks/registry';
 import { TemplateContext, renderTemplate } from './templateEngine';
 import { deriveGroupId, toJavaPackagePath, toPascalCase } from './validation';
 
@@ -62,6 +62,7 @@ export function buildTemplateContext(
   const { frontend, backend } = selection;
   const groupId = deriveGroupId(options.projectName);
   const pascalName = toPascalCase(options.projectName);
+  const ports = resolvePorts(selection, options);
 
   const base: TemplateContext = {
     projectName: options.projectName,
@@ -83,7 +84,7 @@ export function buildTemplateContext(
     frontendId: frontend.id,
     frontendLabel: frontend.label,
     frontendSkill: frontend.skill,
-    frontendDevPort: frontend.devPort,
+    frontendDevPort: String(ports.frontendPort),
     frontendDevServer: frontend.devServer,
     frontendProxyConfig: frontend.proxyConfig,
     frontendSummary: frontend.summary,
@@ -95,7 +96,7 @@ export function buildTemplateContext(
     backendId: backend.id,
     backendLabel: backend.label,
     backendSkill: backend.skill,
-    backendDevPort: '8080',
+    backendDevPort: String(ports.backendPort),
     backendMigrationTool: backend.migrationTool,
     backendDbEnvVars: backend.dbEnvVars,
     backendRequirements: backend.requirements,

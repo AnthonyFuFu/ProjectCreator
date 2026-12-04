@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   initialWizardState,
   toRequestOptions,
+  validatePorts,
   validateProjectName,
   validateTargetDir,
   wizardReducer,
@@ -14,6 +15,19 @@ describe('wizardReducer', () => {
     expect(s.step).toBe('settings');
     expect(s.settings.buildTool).toBe('maven');
     expect(s.settings.database).toBe('none');
+    expect(s.settings.frontendPort).toBe(4200);
+    expect(s.settings.backendPort).toBe(8080);
+  });
+
+  it('switching frameworks brings their default ports; re-selecting keeps typed ports', () => {
+    let s = wizardReducer(initialWizardState, { type: 'selectStack', frontend: angular, backend: springBoot });
+    s = wizardReducer(s, { type: 'updateSettings', settings: { frontendPort: 4300, backendPort: 9090 } });
+    s = wizardReducer(s, { type: 'selectStack', frontend: angular, backend: springBoot });
+    expect([s.settings.frontendPort, s.settings.backendPort]).toEqual([4300, 9090]);
+    s = wizardReducer(s, { type: 'selectStack', frontend: react, backend: springBoot });
+    expect([s.settings.frontendPort, s.settings.backendPort]).toEqual([5173, 9090]);
+    s = wizardReducer(s, { type: 'selectStack', frontend: react, backend: nestjs });
+    expect([s.settings.frontendPort, s.settings.backendPort]).toEqual([5173, 3000]);
   });
 
   it('keeps a still-valid build tool when re-selecting a stack', () => {
@@ -50,6 +64,8 @@ describe('wizardReducer', () => {
       targetDir: '/tmp',
       buildTool: 'maven',
       database: 'none',
+      frontendPort: 4200,
+      backendPort: 8080,
     });
   });
 });
@@ -69,5 +85,20 @@ describe('client-side validation', () => {
 
   it.each(['', 'relative/dir', './x', '/tmp/../etc', 'C:\\a\\..\\b'])('rejects dir %j', (d) => {
     expect(validateTargetDir(d)).toBeDefined();
+  });
+});
+
+describe('validatePorts', () => {
+  it('accepts two different unprivileged ports', () => {
+    expect(validatePorts(5173, 8000)).toEqual({ frontend: undefined, backend: undefined });
+  });
+  it('rejects out-of-range, non-integer and missing ports', () => {
+    expect(validatePorts(80, 8000).frontend).toMatch(/1024–65535/);
+    expect(validatePorts(5173, 70000).backend).toMatch(/1024–65535/);
+    expect(validatePorts(5173.5, 8000).frontend).toBeDefined();
+    expect(validatePorts(Number.NaN, 8000).frontend).toBeDefined();
+  });
+  it('rejects the same port for frontend and backend', () => {
+    expect(validatePorts(8080, 8080).backend).toBe('前端與後端不能使用同一個連接埠。');
   });
 });

@@ -37,6 +37,21 @@ describe('generator end-to-end (file system)', () => {
     ...overrides,
   });
 
+  it('preview explains how the frontend reaches the backend, using the default ports', () => {
+    const result = previewGeneration(baseOptions({ targetDir: tmpRoot, frontend: 'react', backend: 'fastapi', buildTool: 'pip' }));
+    expect(result.warnings.join('\n')).toContain('http://localhost:5173 會把 /api/* 代理到後端 http://localhost:8000');
+  });
+
+  it.each([
+    [{ frontendPort: 8080, backendPort: 8080 }, '同一個連接埠'],
+    [{ backendPort: 80 }, '後端連接埠必須是 1024–65535'],
+    [{ frontendPort: 70000 }, '前端連接埠必須是 1024–65535'],
+    [{ backendPort: 3000.5 }, '後端連接埠'],
+    [{ frontendPort: '5173' as unknown as number }, '前端連接埠'],
+  ])('rejects invalid ports %o', (ports, message) => {
+    expect(() => previewGeneration(baseOptions({ targetDir: tmpRoot, ...ports }))).toThrow(message);
+  });
+
   it('preview does not write any files', () => {
     const options = baseOptions({ targetDir: tmpRoot });
     const result = previewGeneration(options);

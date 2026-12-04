@@ -1,6 +1,6 @@
 ```
 backend/src/
-├── main.ts                        啟動程式（ESM，預設埠 8080，可用 PORT 覆寫）
+├── main.ts                        啟動程式（ESM，預設埠 {{backendDevPort}}，可用 PORT 覆寫）
 ├── app.module.ts                  根模組，匯入各功能模組
 └── health/
     ├── health.module.ts           健康檢查功能模組

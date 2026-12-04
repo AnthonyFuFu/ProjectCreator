@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 
-const port = Number(process.env.PORT ?? 8080);
+const port = Number(process.env.PORT ?? {{backendDevPort}});
 
 createApp().listen(port, () => {
   console.log(`Backend listening on http://localhost:${port}`);

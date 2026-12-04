@@ -14,12 +14,12 @@
 ## 2. 整體架構
 
 ```
-frontend/  {{frontendLabel}}（開發時由 {{frontendDevServer}} 提供，預設埠 {{frontendDevPort}}）
+frontend/  {{frontendLabel}}（開發時由 {{frontendDevServer}} 提供，埠 {{frontendDevPort}}，`/api` 代理至 {{backendDevPort}}）
     │
     │  HTTP (JSON) /api/*
     │  （開發時由前端開發伺服器代理，設定見 {{frontendProxyConfig}}）
     ▼
-backend/   {{backendLabel}}（預設埠 8080）
+backend/   {{backendLabel}}（埠 {{backendDevPort}}）
     │
     │  （database = {{database}}）
     ▼

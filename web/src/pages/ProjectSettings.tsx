@@ -2,7 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
 import type { BackendOption, FrontendOption, PreviewResult } from '../api/types';
 import { ErrorMessage } from '../components/ErrorMessage';
-import { validateProjectName, validateTargetDir, type ProjectSettings as Settings } from '../state/wizard';
+import {
+  validatePorts,
+  validateProjectName,
+  validateTargetDir,
+  type ProjectSettings as Settings,
+} from '../state/wizard';
 
 interface Props {
   frontend: FrontendOption;
@@ -13,7 +18,7 @@ interface Props {
   onPreview: (preview: PreviewResult) => void;
 }
 
-/** Step 2 — project name, target folder, build tool and database. */
+/** Step 2 — project name, target folder, build tool, database and ports. */
 export function ProjectSettings({ frontend, backend, settings, onChange, onBack, onPreview }: Props) {
   const [touched, setTouched] = useState({ projectName: false, targetDir: false });
   const [targetCheck, setTargetCheck] = useState<{ ok: boolean; message: string }>();
@@ -22,7 +27,10 @@ export function ProjectSettings({ frontend, backend, settings, onChange, onBack,
 
   const nameError = validateProjectName(settings.projectName);
   const dirError = validateTargetDir(settings.targetDir);
-  const canSubmit = !nameError && !dirError && !!settings.buildTool && !!settings.database && !busy;
+  const portErrors = validatePorts(settings.frontendPort, settings.backendPort);
+  const portsOk = !portErrors.frontend && !portErrors.backend;
+  const canSubmit =
+    !nameError && !dirError && portsOk && !!settings.buildTool && !!settings.database && !busy;
 
   const checkTarget = async () => {
     setTargetCheck(undefined);
@@ -147,6 +155,34 @@ export function ProjectSettings({ frontend, backend, settings, onChange, onBack,
           ))}
         </fieldset>
 
+        <fieldset className="field">
+          <legend>連接埠</legend>
+          <div className="two-col port-fields">
+            <PortField
+              id="frontendPort"
+              label={`前端（${frontend.label}）`}
+              value={settings.frontendPort}
+              defaultPort={frontend.defaultPort}
+              error={portErrors.frontend}
+              onChange={(frontendPort) => update({ frontendPort })}
+            />
+            <PortField
+              id="backendPort"
+              label={`後端（${backend.label}）`}
+              value={settings.backendPort}
+              defaultPort={backend.defaultPort}
+              error={portErrors.backend}
+              onChange={(backendPort) => update({ backendPort })}
+            />
+          </div>
+          {portsOk && (
+            <small className="muted" role="note">
+              前端開發伺服器 http://localhost:{settings.frontendPort} 會把 /api/* 代理到後端
+              http://localhost:{settings.backendPort}，產生的設定會自動對應，前端可直接呼叫後端 API。
+            </small>
+          )}
+        </fieldset>
+
         <ErrorMessage message={submitError} />
         <div className="actions">
           <button type="button" className="secondary" onClick={onBack}>
@@ -158,5 +194,44 @@ export function ProjectSettings({ frontend, backend, settings, onChange, onBack,
         </div>
       </form>
     </section>
+  );
+}
+
+interface PortFieldProps {
+  id: string;
+  label: string;
+  value: number;
+  defaultPort: number;
+  error?: string;
+  onChange: (port: number) => void;
+}
+
+function PortField({ id, label, value, defaultPort, error, onChange }: PortFieldProps) {
+  return (
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={1024}
+        max={65535}
+        value={Number.isFinite(value) ? value : ''}
+        aria-invalid={!!error}
+        aria-describedby={`${id}-help`}
+        onChange={(e) => onChange(e.target.value === '' ? Number.NaN : Number(e.target.value))}
+      />
+      <small id={`${id}-help`} className={error ? 'error' : 'muted'}>
+        {error ?? `預設 ${defaultPort}`}
+        {!error && value !== defaultPort && (
+          <>
+            {' '}
+            <button type="button" className="link" onClick={() => onChange(defaultPort)}>
+              還原預設
+            </button>
+          </>
+        )}
+      </small>
+    </div>
   );
 }

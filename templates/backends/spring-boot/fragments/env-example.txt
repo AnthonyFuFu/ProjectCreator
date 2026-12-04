@@ -1,4 +1,4 @@
-SERVER_PORT=8080
+SERVER_PORT={{backendDevPort}}
 
 # 僅於 database = postgresql 時需要：
 SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/{{projectDbName}}

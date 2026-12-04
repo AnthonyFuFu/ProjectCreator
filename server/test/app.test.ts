@@ -34,6 +34,15 @@ describe('HTTP API', () => {
       'fastapi',
       'aspnetcore',
     ]);
+    const ports = (list: { id: string; defaultPort: number }[]) => Object.fromEntries(list.map((x) => [x.id, x.defaultPort]));
+    expect(ports(res.body.frontends)).toEqual({ angular: 4200, react: 5173, vue: 5173 });
+    expect(ports(res.body.backends)).toEqual({
+      'spring-boot': 8080,
+      nestjs: 3000,
+      express: 3000,
+      fastapi: 8000,
+      aspnetcore: 8080,
+    });
   });
 
   it('POST /api/preview rejects a build tool the backend does not offer', async () => {

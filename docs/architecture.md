@@ -105,6 +105,13 @@ interface GenerateRequestOptions {
   `npm install` → `npm run build` → `npm test`；FastAPI 為建立 `.venv` → `pip install` → `pytest`；
   ASP.NET Core 為 `dotnet test`），仍只允許白名單內的執行檔。
 
+連接埠：目錄中每個前端／後端都有 `defaultPort`（UI 預先填入），請求可帶 `frontendPort`／`backendPort`
+（未提供時用預設值，範圍 1024–65535 且兩者不可相同）。兩者轉成 `{{frontendDevPort}}`／`{{backendDevPort}}`，
+用於前端開發伺服器設定（Vite `server.port` + `strictPort`、Angular `angular.json` serve `port` +
+`proxyConfig`）、`/api` 代理目標、後端監聽埠（`application.yml`、`PORT` 預設值、uvicorn `--port`、
+`appsettings.json`／`launchSettings.json`）與 `project.config.json` 的 `ports`。
+`test/catalog.test.ts` 對每種組合（預設與自訂埠）檢查代理目標等於後端監聽埠。
+
 新增一種框架只需要：
 1. 在 `templates/frontends/<id>/` 或 `templates/backends/<id>/` 放範本（後端需含 `root/` 的 Skills、
    `scripts/verify/backend.sh|ps1` 與完整的 `fragments/`）。

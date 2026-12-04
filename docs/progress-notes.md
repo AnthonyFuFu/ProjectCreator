@@ -91,6 +91,28 @@
     前端仍受本機 Node 24.14 限制。另實際啟動 NestJS、Express、FastAPI 後端並確認
     `GET /api/health` 回傳 `{"status":"UP"}`。
 
+- [x] **Spring Boot 後端可直接匯入 IntelliJ IDEA／Eclipse／STS**（2026-12-04）：
+  - `.gitignore` 補上 STS／Eclipse／NetBeans 產生的檔案（沿用 Spring Initializr 的規則）；
+    新增 `backend/.settings/org.eclipse.core.resources.prefs` 將 Eclipse 專案編碼固定為 UTF-8（並保留在版控中）；
+    Gradle 編譯明確使用 UTF-8。
+  - 產生的 README 依建置工具列出各 IDE 的匯入步驟（匯入 `backend/`）、JDK 21 設定與啟動方式，
+    疑難排解補上 IDE 常見問題。
+  - 驗證：產生 Maven 與 Gradle（皆含 PostgreSQL）專案並通過驗證；以 Gradle 的 eclipse／idea
+    外掛產生 IDE 專案模型（在 JDK 17 上執行 Gradle，toolchain 正確選用 JDK 21，`.classpath` 為
+    JavaSE-21 且含 src/main、src/test）；Maven 有效 POM 為 `maven.compiler.release=21`、UTF-8。
+    未實際開啟 IDE 圖形介面操作。
+
+- [x] **前後端連接埠可設定，並保證前端 `/api` 代理對到後端**（2026-12-04）：
+  - 目錄提供各框架預設埠（Angular 4200、React／Vue 5173；Spring Boot 8080、NestJS／Express 3000、
+    FastAPI 8000、ASP.NET Core 8080，避開 macOS AirPlay 使用的 5000），UI 的專案設定頁可修改並即時顯示
+    「前端 → /api → 後端」對應；前後端驗證埠範圍與不可相同。
+  - 修正：Angular 範本原本沒有在 `angular.json` 引用 `proxy.conf.json`，`ng serve` 不會代理 `/api`。
+  - Vite 設定 `strictPort: true`，埠被占用時直接失敗，避免默默換埠導致對不上。
+  - 實際啟動前後端並經由前端開發伺服器呼叫 `/api/health`（皆回傳 UP）：React → NestJS（5173→3000）、
+    Vue → Express + PostgreSQL（自訂 5280→3100）、React → FastAPI（5173→8000）、Vue → Spring Boot Maven
+    （5173→8080）、React → Spring Boot Gradle（自訂 5300→9090）。Angular 受本機 Node 24.14 限制無法啟動
+    `ng serve`，由自動測試檢查其設定；ASP.NET Core 仍未實際執行（無 .NET SDK）。
+
 ## 尚未完成（下一步）
 
 1. **ASP.NET Core 範本尚未實際建置驗證**：本機沒有 .NET SDK，範本只通過了結構與變數檢查；

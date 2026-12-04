@@ -25,6 +25,7 @@ export function getCatalog(): Catalog {
     id: f.id,
     label: f.label,
     description: f.description,
+    defaultPort: f.defaultPort,
   }));
   const backends: BackendOption[] = listBackendProfiles().map((b) => ({
     id: b.id,
@@ -32,6 +33,7 @@ export function getCatalog(): Catalog {
     description: b.description,
     buildTools: b.buildTools,
     databases: b.databases,
+    defaultPort: b.defaultPort,
   }));
   return { frontends, backends };
 }
@@ -41,6 +43,17 @@ export function resolveSelection(options: Pick<GenerateRequestOptions, 'frontend
   const frontend = getFrontendProfile(options.frontend);
   const backend = getBackendProfile(options.backend);
   return frontend && backend ? { frontend, backend } : undefined;
+}
+
+/** Ports actually used for a request: explicit values or the catalog defaults. */
+export function resolvePorts(
+  selection: Selection,
+  options: Pick<GenerateRequestOptions, 'frontendPort' | 'backendPort'>
+): { frontendPort: number; backendPort: number } {
+  return {
+    frontendPort: options.frontendPort ?? selection.frontend.defaultPort,
+    backendPort: options.backendPort ?? selection.backend.defaultPort,
+  };
 }
 
 export function skillsFor(selection: Selection): string[] {
