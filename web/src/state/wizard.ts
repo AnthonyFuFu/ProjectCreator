@@ -1,0 +1,97 @@
+import type { GenerateRequestOptions, PreviewResult, StackDefinition } from '../api/types';
+
+/**
+ * Wizard flow (mirrors the state machine in docs/architecture.md §4):
+ *   stack → settings → preview (requires explicit confirmation) → generation
+ * The generation screen covers progress, verification and results, all
+ * driven by the server's live GenerationState.
+ */
+export type WizardStep = 'stack' | 'settings' | 'preview' | 'generation';
+
+export interface ProjectSettings {
+  projectName: string;
+  targetDir: string;
+  buildTool: string;
+  database: string;
+}
+
+export interface WizardState {
+  step: WizardStep;
+  stack?: StackDefinition;
+  settings: ProjectSettings;
+  preview?: PreviewResult;
+  generationId?: string;
+}
+
+export type WizardAction =
+  | { type: 'selectStack'; stack: StackDefinition }
+  | { type: 'updateSettings'; settings: Partial<ProjectSettings> }
+  | { type: 'showPreview'; preview: PreviewResult }
+  | { type: 'startedGeneration'; id: string }
+  | { type: 'goTo'; step: Exclude<WizardStep, 'generation'> }
+  | { type: 'reset' };
+
+export const initialWizardState: WizardState = {
+  step: 'stack',
+  settings: { projectName: '', targetDir: '', buildTool: '', database: '' },
+};
+
+export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
+  switch (action.type) {
+    case 'selectStack': {
+      const { stack } = action;
+      // Keep the user's typed name/path, but make sure build tool and database
+      // are valid options of the newly selected stack.
+      const keep = (current: string, options: { id: string }[]) =>
+        options.some((o) => o.id === current) ? current : (options[0]?.id ?? '');
+      return {
+        ...state,
+        stack,
+        step: 'settings',
+        preview: undefined,
+        settings: {
+          ...state.settings,
+          buildTool: keep(state.settings.buildTool, stack.buildTools),
+          database: keep(state.settings.database, stack.databases),
+        },
+      };
+    }
+    case 'updateSettings':
+      // Any edit invalidates a previously computed preview.
+      return { ...state, settings: { ...state.settings, ...action.settings }, preview: undefined };
+    case 'showPreview':
+      return { ...state, preview: action.preview, step: 'preview' };
+    case 'startedGeneration':
+      return { ...state, generationId: action.id, step: 'generation' };
+    case 'goTo':
+      return { ...state, step: action.step };
+    case 'reset':
+      return initialWizardState;
+    default:
+      return state;
+  }
+}
+
+export function toRequestOptions(state: WizardState): GenerateRequestOptions | undefined {
+  if (!state.stack) return undefined;
+  return { stackId: state.stack.id, ...state.settings };
+}
+
+const PROJECT_NAME_RE = /^[a-z][a-z0-9-]{1,63}$/;
+
+/** Client-side mirror of server/src/core/validation.ts (server re-validates). */
+export function validateProjectName(name: string): string | undefined {
+  if (!name) return '請輸入專案名稱。';
+  if (!PROJECT_NAME_RE.test(name)) {
+    return '只能使用小寫英文字母開頭，接續小寫英數字與連字號（-），長度 2-64。';
+  }
+  return undefined;
+}
+
+export function validateTargetDir(dir: string): string | undefined {
+  if (!dir.trim()) return '請輸入目標資料夾。';
+  const isAbsolute = dir.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(dir) || dir.startsWith('\\\\');
+  if (!isAbsolute) return '目標資料夾必須是絕對路徑。';
+  if (dir.split(/[\\/]+/).includes('..')) return '目標資料夾路徑不可包含 ".."。';
+  return undefined;
+}

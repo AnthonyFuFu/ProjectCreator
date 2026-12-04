@@ -17,6 +17,10 @@ downloadRouter.get('/generate/:id/zip', async (req, res) => {
     res.status(409).json({ error: '生成尚未完成，暫時無法下載。' });
     return;
   }
+  if (state.phase === 'verifying') {
+    res.status(409).json({ error: '驗證指令執行中（檔案仍在變動），請待驗證結束後再下載。' });
+    return;
+  }
   if (!fs.existsSync(state.outputPath)) {
     res.status(410).json({ error: '找不到已生成的專案目錄，可能已被移動或刪除。' });
     return;

@@ -31,25 +31,42 @@
   確認無殘留的 `{{...}}` 佔位字串）、HTTP API。
 - [x] `npx tsc --noEmit`（`server/tsconfig.lint.json`）通過，無型別錯誤。
 
+- [x] React 前端介面（`web/`，Vite 8 + React 19 + TypeScript）：技術組合選擇（讀取註冊表）、
+      專案設定表單（前端即時檢查＋呼叫 `/api/validate-target`）、預覽（檔案樹、指令清單、
+      警告）、**勾選確認後才可生成**、SSE 即時進度（失敗時退回輪詢 `/status`）、結果摘要、
+      驗證指令清單＋再次確認後執行並顯示實際結束碼／輸出、ZIP 下載、複製「交給 AI Agent 的
+      下一步指令」。Web 測試 **33 個全數通過**，`tsc` 與 `vite build` 皆通過。
+- [x] **透過 ProjectCreator API 實際產生專案並建置驗證**（2026-12-04，macOS、JDK 21）：
+  | 變體 | `backend` 測試 | `npm install` | `npm test`（前端） |
+  |---|---|---|---|
+  | Maven + 無資料庫 | ✅ `mvnw -B -q test` | ✅ | ✅（Node 24.15）|
+  | Gradle + PostgreSQL | ✅ `gradlew test` | ✅ | ✅（同上）|
+  | Maven + PostgreSQL | ✅ `mvnw -B -q test` | ✅ | ✅（同上）|
+  - 前端 `ng test` 在 Node 24.14.1 上會被 Angular CLI 22 拒絕（需 ≥ 22.22.3 / ≥ 24.15.0），
+    ProjectCreator 會如實顯示為失敗；改用 Node 24.15.0 執行即通過（2 個測試檔、3 個測試）。
+  - PostgreSQL 變體已確認 pom.xml / build.gradle 含 JPA、PostgreSQL driver、Flyway，
+    `application.yml` 的 datasource 以環境變數設定、預設密碼為 `CHANGE_ME`。
+- [x] 根目錄 `README.md`（安裝、啟動、測試、環境需求、安全設計、已知限制）。
+- [x] 安全性複查與修正：
+  - 生成服務原本綁定所有網路介面且 CORS 全開 → 改為預設只綁定 `127.0.0.1`，並新增
+    `core/localOnly.ts` 檢查 `Host`（防 DNS rebinding）與 `Origin`（防 CSRF）。
+  - 輸出路徑若為符號連結（即使指向空資料夾）會導致寫到目標資料夾以外 → 改為一律拒絕。
+  - `POST /verify` 的背景驗證加上錯誤處理，避免未處理的 Promise rejection 讓服務崩潰。
+- [x] ZIP 下載排除驗證時產生的 `node_modules/`、`target/`、`build/`、`.gradle/`、
+      `.angular/`、`dist/`（否則可達數百 MB），驗證進行中下載回傳 409。
+- [x] `package-lock.json` 的 `resolved` 網址由公司內部 registry 改為 `https://registry.npmjs.org/`
+      並重新產生（含 `web/`）；npm 預設的 `replace-registry-host=npmjs` 會在設定了公司
+      registry 的機器上自動改走公司 registry。已用 `npm ci` 驗證可乾淨安裝。
+- [x] Server 測試增加到 **82 個全數通過**（新增 ZIP、本機存取限制、符號連結測試）。
+
 ## 尚未完成（下一步）
 
-1. **React 前端介面（`web/`）尚未實作** — 目前只有空的資料夾骨架。需要：
-   - 技術組合選擇、專案設定表單、預覽（檔案樹＋指令清單＋目標路徑）、
-     生成進度（訂閱 SSE `/api/generate/:id/events`）、結果與錯誤摘要、
-     ZIP 下載按鈕，全部串接既有的 `server/` API。
-   - Vite + React + TypeScript 專案設定、基本元件測試。
-2. **尚未對「真正產生出來的專案」做完整建置驗證**：
-   - 目前只驗證了檔案內容正確（無殘留佔位字串、套件路徑正確），但尚未透過
-     ProjectCreator 的 API 產生一個真實專案後，對其 `backend/` 實際執行
-     `mvnw test`、對 Gradle 變體執行 `gradlew test`（可用已下載好的
-     Gradle 9.9.3，見下方「暫存資源」）、對 `frontend/` 執行 `npm install && npm test`。
-   - 尚未驗證 `database = postgresql` 變體（pom.xml/build.gradle 的資料庫相依套件、
-     `application.yml` 的 datasource 區塊）。
-3. **ProjectCreator 本身的根目錄 README.md 尚未撰寫**（安裝、啟動、測試、已知限制）。
-4. 尚未跑過整體安全性複查（確認沒有遺漏的路徑穿越或指令注入風險）。
-5. 尚未清理暫存資源（見下方）。
+1. 尚未在真實瀏覽器中手動走過整個 UI 流程（已有元件／流程測試與 dev server + 代理 + SSE 的
+   API 層級冒煙測試）。
+2. 可考慮的改進：驗證前先檢查本機 Node／JDK 版本並提早提示；生成紀錄持久化以便重啟後仍可下載。
+3. 清理暫存資源（見下方，位於先前的 Windows 開發機）。
 
-## 暫存資源（不在版本控制內，僅供本機接續使用）
+## 暫存資源（不在版本控制內，位於先前的 Windows 開發機）
 
 - `%TEMP%\gradle-dl\gradle-9.9.3\bin\gradle.bat`：已下載並解壓的 Gradle 9.9.3，
   可直接呼叫來驗證產生的 Gradle 後端專案，不需要依賴 `gradlew` 重新下載。

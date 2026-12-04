@@ -41,20 +41,21 @@ server/src/
 │   └── registry.ts          技術組合定義（可擴充的資料結構，非寫死在 UI）
 ├── core/
 │   ├── validation.ts        輸入驗證（專案名稱、groupId、路徑格式）
-│   ├── pathSafety.ts        路徑穿越防護、非空資料夾檢查、覆寫保護
+│   ├── pathSafety.ts        路徑穿越防護、非空資料夾／符號連結檢查、覆寫保護
+│   ├── localOnly.ts         只允許本機存取（Host / Origin 檢查）
 │   ├── templateEngine.ts    簡單安全的 {{變數}} 代換引擎
 │   ├── fileTree.ts          依選項計算「將產生的檔案清單」
 │   ├── commandWhitelist.ts  允許執行的 scaffold / 驗證指令定義
 │   ├── generator.ts         生成流程（步驟化、含進度/日誌事件）
 │   ├── verifier.ts          產生後嘗試執行 build/test 並回報實際結果
-│   ├── zipper.ts            將輸出目錄打包成 ZIP
+│   ├── zipper.ts            將輸出目錄打包成 ZIP（排除 node_modules/target 等建置產物）
 │   └── logger.ts            結構化生成日誌（寫入 server/logs/*.json）
 ├── routes/
 │   ├── stacks.ts            GET /api/stacks
 │   ├── validateTarget.ts    POST /api/validate-target
 │   ├── preview.ts           POST /api/preview
-│   ├── generate.ts          POST /api/generate, GET /api/generate/:id/events|status|log
-│   ├── verify.ts            POST /api/generate/:id/verify
+│   ├── generate.ts          POST /api/generate, GET /api/generate/:id/events|status（status 內含日誌）
+│   ├── verify.ts            GET /api/generate/:id/verify-plan, POST /api/generate/:id/verify
 │   └── download.ts          GET /api/generate/:id/zip
 └── types.ts                 共用型別
 ```
@@ -99,6 +100,7 @@ idle → previewing → confirmed → generating(逐步驟) → generated → (v
 - 最終輸出路徑 = `path.resolve(targetDir, projectName)`；程式會再次確認
   `outputPath.startsWith(path.resolve(targetDir) + path.sep)`，否則直接拒絕（防止專案名稱
   或符號連結造成的路徑穿越）。
+- 若 `outputPath` 已存在且是符號連結（即使指向空資料夾），一律拒絕，避免寫入目標資料夾以外。
 - 若 `outputPath` 已存在且非空，預設拒絕生成並清楚回報；需要使用者明確選擇
   其他資料夾或名稱，程式不提供「強制覆寫」選項。
 
@@ -109,7 +111,13 @@ idle → previewing → confirmed → generating(逐步驟) → generated → (v
   `gradlew`），且參數也來自固定列表，不接受任意使用者字串作為參數。
 - 每個指令執行前，UI 會先顯示「指令內容＋用途說明」，使用者需個別或整批確認才會執行。
 
-### 5.3 機密資訊
+### 5.3 只限本機存取
+- 服務預設只綁定 `127.0.0.1`（可用 `HOST` 環境變數調整，但不建議對外）。
+- `core/localOnly.ts` 對所有請求檢查 `Host` 標頭必須是 loopback 名稱（防 DNS rebinding），
+  且若帶有 `Origin` 標頭則必須是 localhost 網頁（防止使用者瀏覽的其他網站以 CSRF 觸發生成或驗證指令）。
+- CORS 只對 loopback origin 放行；`web/` 開發時透過 Vite 代理以同源方式呼叫 `/api`。
+
+### 5.4 機密資訊
 - 範本中不得出現真實密碼/Token；資料庫連線預設透過環境變數，`.env.example` 只放欄位名稱
   與假範例值（如 `CHANGE_ME`）。
 
@@ -140,11 +148,11 @@ web/src/
 - `server`：Vitest/Jest 單元測試覆蓋路徑安全、指令白名單、範本渲染、檔案樹計算。
 - 整合驗證：以暫存目錄實際執行一次生成，再呼叫真實 `mvn`/`npm` 指令驗證輸出可建置
   （詳見 `docs/acceptance-criteria.md` 對應章節與 `scripts/` 下的驗證腳本）。
-- `web`：關鍵元件（預覽清單、確認流程）之互動測試。
+- `web`：Vitest + Testing Library，涵蓋精靈狀態、檔案樹、預覽確認流程、SSE 進度與結果／驗證／錯誤顯示（以 mock API）。
 
 ## 9. 已知限制
 
 - 第一版僅支援 Angular + Spring Boot 這一種前後端組合；其餘欄位（建置工具、資料庫）可選。
-- Gradle 選項會產生標準 `build.gradle` / `settings.gradle` 與 wrapper 腳本，但不內嵌
-  `gradle-wrapper.jar` 二進位檔（為避免在原始碼庫中存放不可檢視的二進位檔）；
-  若本機未安裝 Gradle，需先執行一次 `gradle wrapper` 或安裝 Gradle 才能使用 `gradlew`。
+- Gradle 選項內含以官方 Gradle 發行版實際產生的 `gradle-wrapper.jar`；Maven 使用
+  「only-script」wrapper（無 jar）。兩者首次建置都需要網路下載建置工具與相依套件。
+- 生成狀態保存在記憶體中（日誌另寫入檔案），server 重新啟動後舊的生成無法再從 UI 開啟或下載。

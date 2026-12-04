@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { generationStore } from '../core/store';
+import { appendLog, persistGenerationState } from '../core/logger';
 import { planVerificationCommands, runVerification } from '../core/verifier';
 
 export const verifyRouter = Router();
@@ -27,5 +28,15 @@ verifyRouter.post('/generate/:id/verify', async (req, res) => {
   // for live progress, matching the "show progress" requirement for
   // potentially long-running build/test commands.
   res.status(202).json({ id: state.id, phase: 'verifying' });
-  await runVerification(state.id);
+  // Fire-and-forget: errors are recorded on the generation state instead of
+  // becoming an unhandled rejection that could take down the whole service.
+  runVerification(state.id).catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    generationStore.update(state.id, (s) => {
+      s.phase = 'failed';
+      s.error = `驗證過程發生未預期錯誤：${message}`;
+      appendLog(s, 'error', s.error);
+    });
+    persistGenerationState(generationStore.get(state.id)!);
+  });
 });

@@ -44,6 +44,14 @@ export function resolveSafeOutputPath(targetDir: string, projectName: string): S
 
   assertNotSystemSensitivePath(outputPath);
 
+  // lstat (not stat): an existing symlink at the output path — even one that
+  // points at an empty directory — would make every write land outside
+  // targetDir, so it is always rejected.
+  const outputLstat = fs.lstatSync(outputPath, { throwIfNoEntry: false });
+  if (outputLstat?.isSymbolicLink()) {
+    throw new ValidationError(`目標路徑是符號連結，為避免寫入目標資料夾以外的位置已拒絕：${outputPath}`);
+  }
+
   if (fs.existsSync(outputPath)) {
     const stat = fs.statSync(outputPath);
     if (!stat.isDirectory()) {

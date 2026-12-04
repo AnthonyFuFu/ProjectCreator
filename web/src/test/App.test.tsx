@@ -1,0 +1,177 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GenerationState } from '../api/types';
+import { makeState, preview, stack } from './fixtures';
+
+const mocks = vi.hoisted(() => ({
+  listStacks: vi.fn(),
+  validateTarget: vi.fn(),
+  preview: vi.fn(),
+  startGeneration: vi.fn(),
+  getStatus: vi.fn(),
+  getVerifyPlan: vi.fn(),
+  startVerify: vi.fn(),
+  zipUrl: vi.fn((id: string) => `/api/generate/${id}/zip`),
+  subscribe: vi.fn(),
+}));
+
+vi.mock('../api/client', () => ({
+  api: mocks,
+  ApiError: class extends Error {},
+}));
+
+import { App } from '../App';
+
+let push: (s: GenerationState) => void = () => undefined;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.listStacks.mockResolvedValue([stack]);
+  mocks.validateTarget.mockResolvedValue({ ok: true, outputPath: '/tmp/work/demo-app' });
+  mocks.preview.mockResolvedValue(preview);
+  mocks.startGeneration.mockResolvedValue({ id: 'gen-1', phase: 'generating', outputPath: '/tmp/work/demo-app' });
+  mocks.getVerifyPlan.mockResolvedValue([
+    { id: 'backend-test', cwd: '/tmp/work/demo-app/backend', command: 'mvnw', args: ['-B', 'test'], purpose: '後端測試' },
+  ]);
+  mocks.startVerify.mockResolvedValue({ id: 'gen-1', phase: 'verifying' });
+  mocks.subscribe.mockImplementation((_id: string, onState: (s: GenerationState) => void) => {
+    push = (s) => act(() => onState(s));
+    return () => undefined;
+  });
+});
+
+async function goToPreview(user: ReturnType<typeof userEvent.setup>) {
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: '下一步：專案設定' }));
+  await user.type(screen.getByLabelText('專案名稱'), 'demo-app');
+  await user.type(screen.getByLabelText('目標資料夾（絕對路徑）'), '/tmp/work');
+  await user.click(screen.getByLabelText('Gradle'));
+  await user.click(screen.getByRole('button', { name: '下一步：預覽' }));
+  await screen.findByRole('heading', { name: '3. 預覽並確認' });
+}
+
+describe('ProjectCreator wizard', () => {
+  it('loads stacks from the registry API', async () => {
+    render(<App />);
+    expect(await screen.findByText('Angular + Java Spring Boot')).toBeInTheDocument();
+    expect(mocks.listStacks).toHaveBeenCalledOnce();
+  });
+
+  it('blocks preview while settings are invalid and shows the reason', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: '下一步：專案設定' }));
+    await user.type(screen.getByLabelText('專案名稱'), 'Bad_Name');
+    await user.type(screen.getByLabelText('目標資料夾（絕對路徑）'), 'relative');
+    await user.click(screen.getByRole('button', { name: '下一步：預覽' }));
+    expect(screen.getByText(/只能使用小寫英文字母開頭/)).toBeInTheDocument();
+    expect(screen.getByText('目標資料夾必須是絕對路徑。')).toBeInTheDocument();
+    expect(mocks.preview).not.toHaveBeenCalled();
+  });
+
+  it('shows server-side target validation errors', async () => {
+    const user = userEvent.setup();
+    mocks.validateTarget.mockRejectedValue(new Error('目標資料夾已存在且非空'));
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: '下一步：專案設定' }));
+    await user.type(screen.getByLabelText('專案名稱'), 'demo-app');
+    await user.type(screen.getByLabelText('目標資料夾（絕對路徑）'), '/tmp/work');
+    await user.tab();
+    expect(await screen.findByText('目標資料夾已存在且非空')).toBeInTheDocument();
+  });
+
+  it('requires explicit confirmation before generating', async () => {
+    const user = userEvent.setup();
+    await goToPreview(user);
+
+    expect(mocks.preview).toHaveBeenCalledWith({
+      stackId: 'angular-spring-boot',
+      projectName: 'demo-app',
+      targetDir: '/tmp/work',
+      buildTool: 'gradle',
+      database: 'none',
+    });
+    expect(document.querySelector('code.path')).toHaveTextContent('/tmp/work/demo-app');
+    expect(screen.getByText('git init -q')).toBeInTheDocument();
+    expect(screen.getByText('未啟用資料庫')).toBeInTheDocument();
+
+    const start = screen.getByRole('button', { name: '開始產生專案' });
+    expect(start).toBeDisabled();
+    await user.click(start);
+    expect(mocks.startGeneration).not.toHaveBeenCalled();
+
+    await user.click(screen.getByLabelText(/我已確認上述目標路徑/));
+    await user.click(start);
+    expect(mocks.startGeneration).toHaveBeenCalledOnce();
+  });
+
+  it('streams progress, then shows results, verification and download', async () => {
+    const user = userEvent.setup();
+    await goToPreview(user);
+    await user.click(screen.getByLabelText(/我已確認上述目標路徑/));
+    await user.click(screen.getByRole('button', { name: '開始產生專案' }));
+
+    await waitFor(() => expect(mocks.subscribe).toHaveBeenCalledWith('gen-1', expect.any(Function), expect.any(Function)));
+    push(
+      makeState({
+        phase: 'generating',
+        steps: [
+          { index: 0, title: '驗證輸入與目標路徑', status: 'done' },
+          { index: 1, title: '寫入檔案（共 3 個）', status: 'running' },
+        ],
+      })
+    );
+    expect(await screen.findByRole('heading', { name: /4. 生成進度/ })).toBeInTheDocument();
+    expect(screen.getByText('執行中')).toBeInTheDocument();
+
+    push(makeState({ phase: 'generated' }));
+    expect(await screen.findByRole('heading', { name: /5. 結果/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /下載 ZIP/ })).toHaveAttribute('href', '/api/generate/gen-1/zip');
+    expect(screen.getByText(/先閱讀 AGENTS.md/)).toBeInTheDocument();
+
+    // Verification commands are listed and need their own confirmation.
+    expect(await screen.findByText('mvnw -B test')).toBeInTheDocument();
+    const verify = screen.getByRole('button', { name: '執行驗證' });
+    expect(verify).toBeDisabled();
+    await user.click(screen.getByLabelText(/我已確認以上驗證指令/));
+    await user.click(verify);
+    expect(mocks.startVerify).toHaveBeenCalledWith('gen-1');
+
+    push(makeState({ phase: 'verifying' }));
+    expect(await screen.findByText(/驗證指令執行中/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /下載 ZIP/ })).not.toBeInTheDocument();
+
+    push(
+      makeState({
+        phase: 'failed',
+        verification: [
+          { id: 'backend-test', cwd: '/x/backend', command: 'mvnw', args: ['-B', 'test'], purpose: '後端測試', exitCode: 1, success: false, stdout: '', stderr: 'BUILD FAILURE' },
+          { id: 'frontend-test', cwd: '/x/frontend', command: 'npm', args: ['test'], purpose: '前端測試', exitCode: 0, success: true, stdout: 'ok', stderr: '' },
+          { id: 'frontend-install', cwd: '/x/frontend', command: 'npm', args: ['install'], purpose: '安裝', exitCode: null, success: false, stdout: '', stderr: '', skippedReason: '找不到可執行檔' },
+        ],
+      })
+    );
+    expect(await screen.findByText(/1 成功、1 失敗、1 略過/)).toBeInTheDocument();
+    expect(screen.getByText('BUILD FAILURE')).toBeInTheDocument();
+    expect(screen.getByText('略過原因：找不到可執行檔')).toBeInTheDocument();
+    // A verification failure is not reported as a generation failure.
+    expect(screen.getByText(/專案已產生於/)).toBeInTheDocument();
+  });
+
+  it('reports generation failures with the server error and no verify/download', async () => {
+    const user = userEvent.setup();
+    await goToPreview(user);
+    await user.click(screen.getByLabelText(/我已確認上述目標路徑/));
+    await user.click(screen.getByRole('button', { name: '開始產生專案' }));
+    await waitFor(() => expect(mocks.subscribe).toHaveBeenCalled());
+
+    push(makeState({ phase: 'failed', error: 'EACCES: permission denied' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('EACCES: permission denied');
+    expect(screen.queryByRole('link', { name: /下載 ZIP/ })).not.toBeInTheDocument();
+    expect(mocks.getVerifyPlan).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: '建立另一個專案' }));
+    expect(await screen.findByRole('heading', { name: '1. 選擇技術架構' })).toBeInTheDocument();
+  });
+});

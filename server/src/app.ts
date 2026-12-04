@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import { isLoopbackOrigin, localOnly } from './core/localOnly';
 import { stacksRouter } from './routes/stacks';
 import { validateTargetRouter } from './routes/validateTarget';
 import { previewRouter } from './routes/preview';
@@ -9,7 +10,12 @@ import { downloadRouter } from './routes/download';
 
 export function createApp() {
   const app = express();
-  app.use(cors());
+  app.use(localOnly);
+  app.use(
+    cors({
+      origin: (origin, cb) => cb(null, isLoopbackOrigin(origin)),
+    })
+  );
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));

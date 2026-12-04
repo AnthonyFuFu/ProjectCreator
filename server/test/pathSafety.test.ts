@@ -16,6 +16,20 @@ describe('resolveSafeOutputPath', () => {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   });
 
+  it.skipIf(process.platform === 'win32')(
+    'rejects an output path that is a symlink, even to an empty directory',
+    () => {
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-outside-'));
+      try {
+        fs.symlinkSync(outside, path.join(tmpRoot, 'my-app'));
+        expect(() => resolveSafeOutputPath(tmpRoot, 'my-app')).toThrow(ValidationError);
+        expect(() => resolveSafeOutputPath(tmpRoot, 'my-app')).toThrow(/符號連結/);
+      } finally {
+        fs.rmSync(outside, { recursive: true, force: true });
+      }
+    }
+  );
+
   it('resolves a valid, non-existing project folder under an existing target dir', () => {
     const result = resolveSafeOutputPath(tmpRoot, 'my-app');
     expect(result.outputPath).toBe(path.join(tmpRoot, 'my-app'));
