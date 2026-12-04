@@ -17,7 +17,7 @@ import { runWhitelistedCommand } from './processRunner';
  */
 export function planVerificationCommands(state: GenerationState): PlannedCommand[] {
   return [
-    ...buildBackendVerifyCommands(state.outputPath, state.options.buildTool),
+    ...buildBackendVerifyCommands(state.outputPath, state.options.backend, state.options.buildTool),
     ...buildFrontendVerifyCommands(state.outputPath),
   ];
 }

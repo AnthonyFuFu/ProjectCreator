@@ -1,0 +1,2 @@
+- 後端測試使用 Vitest + supertest：直接對 `createApp()` 發送請求，不需要真的啟動伺服器。
+- 測試檔與程式碼放在一起，命名為 `*.test.ts`。

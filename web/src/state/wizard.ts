@@ -1,8 +1,8 @@
-import type { GenerateRequestOptions, PreviewResult, StackDefinition } from '../api/types';
+import type { BackendOption, FrontendOption, GenerateRequestOptions, PreviewResult } from '../api/types';
 
 /**
  * Wizard flow (mirrors the state machine in docs/architecture.md §4):
- *   stack → settings → preview (requires explicit confirmation) → generation
+ *   stack (frontend + backend) → settings → preview (requires explicit confirmation) → generation
  * The generation screen covers progress, verification and results, all
  * driven by the server's live GenerationState.
  */
@@ -17,14 +17,15 @@ export interface ProjectSettings {
 
 export interface WizardState {
   step: WizardStep;
-  stack?: StackDefinition;
+  frontend?: FrontendOption;
+  backend?: BackendOption;
   settings: ProjectSettings;
   preview?: PreviewResult;
   generationId?: string;
 }
 
 export type WizardAction =
-  | { type: 'selectStack'; stack: StackDefinition }
+  | { type: 'selectStack'; frontend: FrontendOption; backend: BackendOption }
   | { type: 'updateSettings'; settings: Partial<ProjectSettings> }
   | { type: 'showPreview'; preview: PreviewResult }
   | { type: 'startedGeneration'; id: string }
@@ -39,20 +40,21 @@ export const initialWizardState: WizardState = {
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
   switch (action.type) {
     case 'selectStack': {
-      const { stack } = action;
+      const { frontend, backend } = action;
       // Keep the user's typed name/path, but make sure build tool and database
-      // are valid options of the newly selected stack.
+      // are valid options of the newly selected backend.
       const keep = (current: string, options: { id: string }[]) =>
         options.some((o) => o.id === current) ? current : (options[0]?.id ?? '');
       return {
         ...state,
-        stack,
+        frontend,
+        backend,
         step: 'settings',
         preview: undefined,
         settings: {
           ...state.settings,
-          buildTool: keep(state.settings.buildTool, stack.buildTools),
-          database: keep(state.settings.database, stack.databases),
+          buildTool: keep(state.settings.buildTool, backend.buildTools),
+          database: keep(state.settings.database, backend.databases),
         },
       };
     }
@@ -73,8 +75,8 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
 }
 
 export function toRequestOptions(state: WizardState): GenerateRequestOptions | undefined {
-  if (!state.stack) return undefined;
-  return { stackId: state.stack.id, ...state.settings };
+  if (!state.frontend || !state.backend) return undefined;
+  return { frontend: state.frontend.id, backend: state.backend.id, ...state.settings };
 }
 
 const PROJECT_NAME_RE = /^[a-z][a-z0-9-]{1,63}$/;

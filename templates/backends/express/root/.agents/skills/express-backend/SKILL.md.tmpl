@@ -1,0 +1,55 @@
+---
+name: express-backend
+description: 在本專案中新增或修改 Express 後端功能時使用（新 API 端點、Router、middleware、設定）。
+---
+
+# Express 後端開發
+
+## 用途
+
+指導在 `backend/` 下以本專案的分層慣例（`createApp()` 組裝、`src/routes/` 放 Router、
+`src/services/` 放商業邏輯）新增或修改 API，確保與 `docs/architecture.md` 的契約一致且有測試。
+
+## 使用時機
+
+- 新增或修改 REST API 端點。
+- 新增 middleware（驗證、記錄、錯誤處理）。
+- 調整設定（環境變數、連接埠、資料庫連線）。
+
+## 操作步驟
+
+1. 先依 `.agents/skills/api-contracts/SKILL.md` 在 `docs/architecture.md` 定義或更新契約。
+2. 在 `src/routes/<resource>.ts` 建立 Router，並在 `src/app.ts` 以 `app.use('/api/<resource>', router)`
+   掛載（放在 404 處理之前）。
+3. Router 只處理 HTTP（參數、狀態碼）；商業邏輯放在 `src/services/<resource>.ts`，方便單獨測試。
+4. 驗證請求內容後才使用（需要時引入 schema 驗證套件，例如 zod，並在文件中說明）。
+5. 本專案為 ESM：相對路徑 import 需寫 `.js` 副檔名。
+6. 新增 `*.test.ts`：以 supertest 呼叫 `createApp()` 驗證狀態碼與回應格式
+   （參考 `src/app.test.ts`），Service 另以單元測試涵蓋。
+7. 於 `backend/` 執行 `npm run build && npm test`，確認編譯與測試皆通過。
+
+## 架構規範
+
+- TypeScript strict 模式；請求／回應型別以 interface 明確定義，不使用 `any`。
+- 錯誤統一交給 `app.ts` 的錯誤處理 middleware，回應 JSON `{"error": "..."}`，不回傳堆疊。
+- `server.ts` 只負責 listen；其他程式碼不要依賴全域的 app 實例。
+
+## 安全要求
+
+- 不在程式碼或設定檔寫入真實密碼、Token；需要的值放在環境變數並在 `.env.example` 列出欄位。
+- 不要把使用者輸入直接拼接成 SQL；`pg` 一律使用參數化查詢（`$1`、`$2`）。
+- 保持 `x-powered-by` 關閉；新增會修改資料的端點前確認是否需要驗證與授權。
+
+## 完成後檢查
+
+- [ ] `npm run build` 與 `npm test` 已實際執行並通過。
+- [ ] 新增／修改的端點皆有測試，並已更新 `docs/architecture.md` 的 API 契約表。
+- [ ] 沒有機密資訊寫入版本控制。
+
+## 相關參考文件
+
+- `docs/architecture.md`
+- `.agents/skills/api-contracts/SKILL.md`
+- `.agents/skills/database-migrations/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- Express 官方文件：{{backendDocsUrl}}

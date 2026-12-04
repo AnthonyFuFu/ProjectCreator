@@ -1,52 +1,52 @@
-import { StackDefinition } from '../types';
+import { BackendOption, Catalog, FrontendOption, GenerateRequestOptions } from '../types';
+import { BackendProfile, getBackendProfile, listBackendProfiles } from './backends';
+import { FrontendProfile, getFrontendProfile, listFrontendProfiles } from './frontends';
 
 /**
- * Registry of supported technology combinations.
+ * Catalog of selectable frontends and backends — the single source of truth
+ * for GET /api/catalog and the generation engine. Any frontend combines with
+ * any backend. Templates are composed from layers:
  *
- * This is the single source of truth consumed by both the API (GET /api/stacks)
- * and the generation engine. Adding a new combination (e.g. a future
- * React + Express stack) means adding one entry here and a matching folder
- * under templates/ — no UI or core-logic changes required.
+ *   templates/shared/                         framework-neutral docs & scripts
+ *   templates/frontends/<frontend>/app|root/  see stacks/frontends.ts
+ *   templates/backends/<backend>/...          see stacks/backends.ts
  */
-const STACKS: StackDefinition[] = [
-  {
-    id: 'angular-spring-boot',
-    label: 'Angular + Java Spring Boot',
-    description:
-      '第一版支援的架構：Angular 前端、Java + Spring Boot 後端，建置工具與資料庫可選。',
-    frontend: { id: 'angular', label: 'Angular' },
-    backend: { id: 'spring-boot', label: 'Java + Spring Boot' },
-    buildTools: [
-      { id: 'maven', label: 'Maven', description: '使用 Maven Wrapper (mvnw)' },
-      { id: 'gradle', label: 'Gradle', description: '使用 Gradle Wrapper (gradlew)' },
-    ],
-    databases: [
-      { id: 'none', label: '不使用資料庫' },
-      { id: 'postgresql', label: 'PostgreSQL' },
-    ],
-    templateRoot: 'angular-spring-boot',
-    skills: [
-      'angular-frontend',
-      'spring-boot-backend',
-      'api-contracts',
-      'database-migrations',
-      'testing-validation',
-    ],
-  },
-];
 
-export function listStacks(): StackDefinition[] {
-  return STACKS;
+/** Skills that every generated project gets regardless of frameworks. */
+const SHARED_SKILLS = ['api-contracts', 'testing-validation'];
+
+export interface Selection {
+  frontend: FrontendProfile;
+  backend: BackendProfile;
 }
 
-export function getStack(stackId: string): StackDefinition | undefined {
-  return STACKS.find((s) => s.id === stackId);
+export function getCatalog(): Catalog {
+  const frontends: FrontendOption[] = listFrontendProfiles().map((f) => ({
+    id: f.id,
+    label: f.label,
+    description: f.description,
+  }));
+  const backends: BackendOption[] = listBackendProfiles().map((b) => ({
+    id: b.id,
+    label: b.label,
+    description: b.description,
+    buildTools: b.buildTools,
+    databases: b.databases,
+  }));
+  return { frontends, backends };
 }
 
-export function getBuildTool(stack: StackDefinition, buildToolId: string) {
-  return stack.buildTools.find((b) => b.id === buildToolId);
+/** Returns undefined when either id is unknown (callers report the error). */
+export function resolveSelection(options: Pick<GenerateRequestOptions, 'frontend' | 'backend'>): Selection | undefined {
+  const frontend = getFrontendProfile(options.frontend);
+  const backend = getBackendProfile(options.backend);
+  return frontend && backend ? { frontend, backend } : undefined;
 }
 
-export function getDatabase(stack: StackDefinition, databaseId: string) {
-  return stack.databases.find((d) => d.id === databaseId);
+export function skillsFor(selection: Selection): string[] {
+  return [selection.frontend.skill, ...selection.backend.skills, ...SHARED_SKILLS];
+}
+
+export function stackLabel(selection: Selection): string {
+  return `${selection.frontend.label} + ${selection.backend.label}`;
 }

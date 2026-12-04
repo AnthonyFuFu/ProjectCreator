@@ -1,0 +1,13 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace {{pascalName}}.Api.Data;
+
+/// <summary>
+/// EF Core context for PostgreSQL. Registered in Program.cs with the
+/// "Default" connection string, which should come from the
+/// ConnectionStrings__Default environment variable outside local development.
+/// Add DbSet&lt;T&gt; properties here and create migrations with `dotnet ef`.
+/// </summary>
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+}

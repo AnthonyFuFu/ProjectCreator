@@ -1,0 +1,52 @@
+---
+name: database-migrations
+description: 新增或修改資料庫結構（資料表、欄位、索引）時使用；本專案資料庫選項為 {{database}}，使用 node-pg-migrate。
+---
+
+# 資料庫與遷移（node-pg-migrate）
+
+## 用途
+
+以 node-pg-migrate 的 SQL 遷移檔安全地變更 PostgreSQL 結構，讓每個環境的資料庫結構都能
+以相同步驟重建。
+
+## 使用時機
+
+- 新增/修改資料表、欄位、索引或約束。
+- 需要資料遷移（backfill）既有資料。
+
+> 本專案目前的資料庫選項為 `{{database}}`。若為 `none`，代表尚未啟用資料庫：請安裝 `pg`
+> 與 `node-pg-migrate`（以及 `@types/pg`），建立 `src/db.ts`（連線字串來自 `DATABASE_URL`），
+> 並在 `package.json` 新增 `"migrate": "node-pg-migrate -m migrations -j sql"` 後再依下列步驟操作。
+
+## 操作步驟
+
+1. 建立遷移檔：`npm run migrate create <name>`，會在 `backend/migrations/` 產生 SQL 檔；
+   在 `-- Up Migration` 與 `-- Down Migration` 區段分別撰寫變更與還原。
+2. 設定 `DATABASE_URL` 後執行 `npm run migrate up` 套用（`npm run migrate down` 還原一步）。
+3. 資料存取函式放在 `src/services/` 或 `src/repositories/`，透過 `getPool()` 執行參數化查詢。
+4. 單元測試以測試替身取代資料存取函式；需要真實資料庫的整合測試請使用暫時性的
+   PostgreSQL（例如 Testcontainers）。
+5. 更新 `docs/architecture.md` 的資料庫章節。
+
+## 架構規範
+
+- 已合併的遷移檔不可修改或刪除；需要調整請新增下一個遷移。
+- 每個遷移只做一件事，且都要能還原。
+
+## 安全要求
+
+- 連線資訊只來自環境變數，不寫入程式碼或遷移檔。
+- 查詢一律參數化，避免 SQL injection；不在遷移檔中寫入真實個資。
+
+## 完成後檢查
+
+- [ ] 遷移檔已新增且 up／down 皆可執行。
+- [ ] `npm run build && npm test` 已實際執行並通過。
+- [ ] `docs/architecture.md` 已更新資料庫相關說明。
+
+## 相關參考文件
+
+- `.agents/skills/express-backend/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- node-pg-migrate 官方文件：https://salsita.github.io/node-pg-migrate

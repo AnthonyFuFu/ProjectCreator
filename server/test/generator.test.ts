@@ -28,7 +28,8 @@ describe('generator end-to-end (file system)', () => {
   });
 
   const baseOptions = (overrides: Partial<GenerateRequestOptions> = {}): GenerateRequestOptions => ({
-    stackId: 'angular-spring-boot',
+    frontend: 'angular',
+    backend: 'spring-boot',
     projectName: 'demo-app',
     targetDir: '',
     buildTool: 'maven',

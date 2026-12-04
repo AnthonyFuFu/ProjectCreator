@@ -1,11 +1,12 @@
-import type { GenerationState, PreviewResult, StackDefinition } from '../api/types';
+import type { BackendOption, Catalog, FrontendOption, GenerationState, PreviewResult } from '../api/types';
 
-export const stack: StackDefinition = {
-  id: 'angular-spring-boot',
-  label: 'Angular + Java Spring Boot',
-  description: '第一版支援的架構',
-  frontend: { id: 'angular', label: 'Angular' },
-  backend: { id: 'spring-boot', label: 'Java + Spring Boot' },
+export const angular: FrontendOption = { id: 'angular', label: 'Angular', description: 'Angular 22' };
+export const react: FrontendOption = { id: 'react', label: 'React', description: 'React 19' };
+
+export const springBoot: BackendOption = {
+  id: 'spring-boot',
+  label: 'Java + Spring Boot',
+  description: 'Spring Boot 3.5',
   buildTools: [
     { id: 'maven', label: 'Maven' },
     { id: 'gradle', label: 'Gradle' },
@@ -14,9 +15,20 @@ export const stack: StackDefinition = {
     { id: 'none', label: '不使用資料庫' },
     { id: 'postgresql', label: 'PostgreSQL' },
   ],
-  templateRoot: 'angular-spring-boot',
-  skills: [],
 };
+
+export const nestjs: BackendOption = {
+  id: 'nestjs',
+  label: 'Node.js + NestJS',
+  description: 'NestJS 12',
+  buildTools: [{ id: 'npm', label: 'npm' }],
+  databases: [
+    { id: 'none', label: '不使用資料庫' },
+    { id: 'postgresql', label: 'PostgreSQL' },
+  ],
+};
+
+export const catalog: Catalog = { frontends: [angular, react], backends: [springBoot, nestjs] };
 
 export const preview: PreviewResult = {
   outputPath: '/tmp/work/demo-app',
@@ -35,7 +47,8 @@ export function makeState(overrides: Partial<GenerationState> = {}): GenerationS
   return {
     id: 'gen-1',
     options: {
-      stackId: 'angular-spring-boot',
+      frontend: 'angular',
+      backend: 'spring-boot',
       projectName: 'demo-app',
       targetDir: '/tmp/work',
       buildTool: 'maven',

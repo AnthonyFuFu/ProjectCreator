@@ -1,0 +1,54 @@
+---
+name: database-migrations
+description: 新增或修改資料庫結構（資料表、欄位、索引）時使用；本專案資料庫選項為 {{database}}，使用 EF Core migrations。
+---
+
+# 資料庫與遷移（EF Core）
+
+## 用途
+
+以 EF Core migrations 安全地變更 PostgreSQL 結構，避免在執行期使用 `EnsureCreated()` 自動建表
+造成各環境結構不一致。
+
+## 使用時機
+
+- 新增/修改資料表、欄位、索引或約束。
+- 需要資料遷移（backfill）既有資料。
+
+> 本專案目前的資料庫選項為 `{{database}}`。若為 `none`，代表尚未啟用資料庫：請在 Api 專案加入
+> `Npgsql.EntityFrameworkCore.PostgreSQL` 與 `Microsoft.EntityFrameworkCore.Design`，建立
+> `Data/AppDbContext.cs`，並在 `Program.cs` 以 `AddDbContext` + `UseNpgsql` 註冊後再依下列步驟操作。
+
+## 操作步驟
+
+1. 安裝 EF Core CLI（一次）：`dotnet tool install --global dotnet-ef`。
+2. 在 `Data/` 新增實體類別，並於 `AppDbContext` 加入 `DbSet<T>` 與必要的 `OnModelCreating` 設定。
+3. 建立遷移：於 `backend/` 執行
+   `dotnet ef migrations add <Name> --project src/{{pascalName}}.Api`，檢查產生的 `Up` / `Down`。
+4. 設定 `ConnectionStrings__Default` 後執行
+   `dotnet ef database update --project src/{{pascalName}}.Api` 套用。
+5. 服務透過注入的 `AppDbContext` 存取資料；端點測試可在 `WebApplicationFactory` 中替換
+   DbContext 註冊，需要真實資料庫的整合測試請使用暫時性的 PostgreSQL（例如 Testcontainers）。
+6. 更新 `docs/architecture.md` 的資料庫章節。
+
+## 架構規範
+
+- 已合併的遷移不可修改或刪除；需要調整請新增下一個遷移。
+- 不在應用程式啟動時呼叫 `EnsureCreated()`。
+
+## 安全要求
+
+- 連線字串的真實密碼只來自環境變數或 user-secrets，不寫入版本控制。
+- 不在遷移或種子資料中寫入真實個資。
+
+## 完成後檢查
+
+- [ ] 遷移已新增且 `Up`／`Down` 皆可執行。
+- [ ] `dotnet test` 已實際執行並通過。
+- [ ] `docs/architecture.md` 已更新資料庫相關說明。
+
+## 相關參考文件
+
+- `.agents/skills/aspnetcore-backend/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- EF Core 官方文件：https://learn.microsoft.com/ef/core

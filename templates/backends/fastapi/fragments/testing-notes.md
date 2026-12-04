@@ -1,0 +1,2 @@
+- 後端測試使用 pytest + FastAPI `TestClient`：直接呼叫 `create_app()`，不需要啟動伺服器。
+- 測試放在 `backend/tests/`，檔名為 `test_*.py`；需要替換相依時使用 `app.dependency_overrides`。

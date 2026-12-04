@@ -56,6 +56,16 @@ describe('zipDirectory', () => {
     write(src, 'backend/target/classes/App.class');
     write(src, 'backend/build/libs/app.jar');
     write(src, 'backend/.gradle/cache.bin');
+    write(src, 'backend/node_modules/express/index.js');
+    write(src, 'backend/dist/app.js');
+    write(src, 'backend/.venv/bin/python');
+    write(src, 'backend/.pytest_cache/v/cache');
+    write(src, 'backend/app/__pycache__/main.cpython-312.pyc');
+    write(src, 'backend/app/main.py');
+    write(src, 'backend/src/Demo.Api/bin/Debug/Demo.Api.dll');
+    write(src, 'backend/src/Demo.Api/obj/project.assets.json');
+    write(src, 'backend/src/Demo.Api/Program.cs');
+    write(src, 'backend/tests/Demo.Api.Tests/bin/x.dll');
 
     const zipPath = path.join(tmp, 'out.zip');
     await zipDirectory(src, zipPath);
@@ -65,7 +75,9 @@ describe('zipDirectory', () => {
       '.agents/skills/a/SKILL.md',
       '.env.example',
       'AGENTS.md',
+      'backend/app/main.py',
       'backend/pom.xml',
+      'backend/src/Demo.Api/Program.cs',
       'frontend/package.json',
     ]);
   });

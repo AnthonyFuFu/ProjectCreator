@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { StackDefinition, GenerateRequestOptions, FileTreeEntry } from '../types';
+import { GenerateRequestOptions, FileTreeEntry } from '../types';
+import { Selection, skillsFor, stackLabel } from '../stacks/registry';
 import { TemplateContext, renderTemplate } from './templateEngine';
 import { deriveGroupId, toJavaPackagePath, toPascalCase } from './validation';
 
@@ -21,86 +22,106 @@ export interface GenerationPlan {
 /** Binary (non-template) files are copied byte-for-byte, never rendered. */
 const BINARY_EXTENSIONS = new Set(['.jar', '.png', '.ico', '.jpg', '.jpeg', '.gif']);
 
+/** Folder inside a backend template that holds doc fragments (never copied). */
+const FRAGMENTS_DIR = 'fragments';
+
+function toCamelSuffix(kebab: string): string {
+  return kebab
+    .split(/[-_]/)
+    .filter(Boolean)
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join('');
+}
+
+/**
+ * Loads backends/<id>/fragments/*.md as template variables named
+ * `backend<PascalName>` (e.g. readme-setup.md → backendReadmeSetup).
+ * A fragment named `<name>.db-<database>.md` is only used when that database
+ * is selected. Fragments are rendered with the base context first, so they
+ * may use any other variable (e.g. {{groupIdPath}}).
+ */
+function loadFragments(dir: string, database: string, base: TemplateContext): TemplateContext {
+  const result: TemplateContext = {};
+  if (!fs.existsSync(dir)) return result;
+  for (const file of fs.readdirSync(dir).sort()) {
+    const match = /^([a-z0-9-]+)(?:\.db-([a-z0-9]+))?\.[a-z]+$/.exec(file);
+    if (!match) continue;
+    const [, name, onlyFor] = match;
+    if (onlyFor && onlyFor !== database) continue;
+    const content = fs.readFileSync(path.join(dir, file), 'utf-8').replace(/\r?\n$/, '');
+    result[`backend${toCamelSuffix(name)}`] = renderTemplate(content, base);
+  }
+  return result;
+}
+
 export function buildTemplateContext(
-  options: GenerateRequestOptions
+  selection: Selection,
+  options: GenerateRequestOptions,
+  templatesDir: string
 ): TemplateContext {
+  const { frontend, backend } = selection;
   const groupId = deriveGroupId(options.projectName);
   const pascalName = toPascalCase(options.projectName);
-  const usePostgres = options.database === 'postgresql';
-  const projectDbName = options.projectName.replace(/-/g, '_');
 
-  const datasourceYaml = usePostgres
-    ? [
-        '  datasource:',
-        '    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/' +
-          projectDbName +
-          '}',
-        '    username: ${SPRING_DATASOURCE_USERNAME:postgres}',
-        '    password: ${SPRING_DATASOURCE_PASSWORD:CHANGE_ME}',
-        '  jpa:',
-        '    hibernate:',
-        '      ddl-auto: validate',
-        '    open-in-view: false',
-      ].join('\n')
-    : '  # 未啟用資料庫（database = none）';
-
-  const mavenDbDependency = usePostgres
-    ? [
-        '        <dependency>',
-        '            <groupId>org.springframework.boot</groupId>',
-        '            <artifactId>spring-boot-starter-data-jpa</artifactId>',
-        '        </dependency>',
-        '        <dependency>',
-        '            <groupId>org.postgresql</groupId>',
-        '            <artifactId>postgresql</artifactId>',
-        '            <scope>runtime</scope>',
-        '        </dependency>',
-        '        <dependency>',
-        '            <groupId>org.flywaydb</groupId>',
-        '            <artifactId>flyway-core</artifactId>',
-        '        </dependency>',
-        '        <dependency>',
-        '            <groupId>org.flywaydb</groupId>',
-        '            <artifactId>flyway-database-postgresql</artifactId>',
-        '        </dependency>',
-      ].join('\n')
-    : '        <!-- database = none：未加入資料庫相依套件 -->';
-
-  const gradleDbDependency = usePostgres
-    ? [
-        "    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'",
-        "    runtimeOnly 'org.postgresql:postgresql'",
-        "    implementation 'org.flywaydb:flyway-core'",
-        "    implementation 'org.flywaydb:flyway-database-postgresql'",
-      ].join('\n')
-    : '    // database = none：未加入資料庫相依套件'
-
-  // The baked-in context-load smoke test excludes datasource related
-  // auto-configuration so `mvn test` / `gradle test` pass immediately after
-  // generation, without requiring a reachable PostgreSQL instance. Only
-  // exclude JPA/Flyway classes when they are actually on the classpath
-  // (i.e. database = postgresql), otherwise Spring Boot fails to start
-  // because the excluded class name cannot be resolved.
-  const applicationTestsExcludeProperty = usePostgres
-    ? 'org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration'
-    : 'org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration';
-
-  return {
+  const base: TemplateContext = {
     projectName: options.projectName,
     pascalName,
     groupId,
     groupIdPath: toJavaPackagePath(groupId).split(path.sep).join('/'),
+    projectDbName: options.projectName.replace(/-/g, '_'),
     buildTool: options.buildTool,
     database: options.database,
-    usePostgresFlag: String(usePostgres),
-    projectDbName,
-    datasourceYamlBlock: datasourceYaml,
-    mavenDbDependencyBlock: mavenDbDependency,
-    gradleDbDependencyBlock: gradleDbDependency,
-    applicationTestsExcludeProperty,
-    generatorVersion: '0.1.0',
+    usePostgresFlag: String(options.database === 'postgresql'),
+    stackId: `${frontend.id}-${backend.id}`,
+    stackLabel: stackLabel(selection),
+    skillsList: skillsFor(selection)
+      .map((s) => `- \`.agents/skills/${s}/SKILL.md\``)
+      .join('\n'),
+    generatorVersion: '0.2.0',
     generatedAt: new Date().toISOString(),
+
+    frontendId: frontend.id,
+    frontendLabel: frontend.label,
+    frontendSkill: frontend.skill,
+    frontendDevPort: frontend.devPort,
+    frontendDevServer: frontend.devServer,
+    frontendProxyConfig: frontend.proxyConfig,
+    frontendSummary: frontend.summary,
+    frontendConventions: frontend.conventions,
+    frontendStructureBlock: frontend.structure,
+    frontendTestStrategy: frontend.testStrategy,
+    frontendDocsUrl: frontend.docsUrl,
+
+    backendId: backend.id,
+    backendLabel: backend.label,
+    backendSkill: backend.skill,
+    backendDevPort: '8080',
+    backendMigrationTool: backend.migrationTool,
+    backendDbEnvVars: backend.dbEnvVars,
+    backendRequirements: backend.requirements,
+    backendTestStrategy: backend.testStrategy,
+    backendDocsUrl: backend.docsUrl,
   };
+
+  // Profile strings may reference base variables (e.g. {{pascalName}}), so
+  // they are rendered against the base context before being exposed.
+  const rendered = (s: string) => renderTemplate(s, base);
+  const profileVars: TemplateContext = {
+    backendSummary: rendered(backend.summary),
+    backendConventions: rendered(backend.conventions),
+    backendTestCommand: rendered(backend.testCommand(options.buildTool)),
+    backendRunCommand: rendered(backend.runCommand(options.buildTool)),
+  };
+  const extra = backend.extraContext(options, base);
+  for (const key of Object.keys(extra)) extra[key] = rendered(extra[key]);
+
+  const withProfile = { ...base, ...profileVars, ...extra };
+  const fragments = loadFragments(
+    path.join(templatesDir, 'backends', backend.id, FRAGMENTS_DIR),
+    options.database,
+    withProfile
+  );
+  return { ...withProfile, ...fragments };
 }
 
 function walkTemplateDir(rootDir: string): string[] {
@@ -122,24 +143,37 @@ function walkTemplateDir(rootDir: string): string[] {
 }
 
 /**
- * Builds the list of (source -> rendered destination) file operations for a
- * given stack + selected options. Both the preview endpoint and the real
- * generator share this so that what the user is shown always matches what
- * gets written.
+ * Builds the list of (source -> rendered destination) file operations for
+ * the selected frontend + backend + options. Both the preview endpoint and the
+ * real generator share this so that what the user is shown always matches
+ * what gets written.
  */
 export function buildGenerationPlan(
-  stack: StackDefinition,
+  selection: Selection,
   options: GenerateRequestOptions,
   templatesDir: string
 ): GenerationPlan {
-  const context = buildTemplateContext(options);
-  const stackRoot = path.join(templatesDir, stack.templateRoot);
+  const context = buildTemplateContext(selection, options, templatesDir);
+  const frontendRoot = path.join(templatesDir, 'frontends', selection.frontend.id);
+  const backendRoot = path.join(templatesDir, 'backends', selection.backend.id);
 
-  const sourceRoots: { abs: string; destPrefix: string }[] = [
-    { abs: path.join(stackRoot, 'common'), destPrefix: '' },
-    { abs: path.join(stackRoot, 'frontend'), destPrefix: 'frontend' },
-    { abs: path.join(stackRoot, 'backend', 'common'), destPrefix: 'backend' },
-    { abs: path.join(stackRoot, 'backend', options.buildTool), destPrefix: 'backend' },
+  const required: { abs: string; destPrefix: string }[] = [
+    { abs: path.join(templatesDir, 'shared'), destPrefix: '' },
+    { abs: path.join(frontendRoot, 'app'), destPrefix: 'frontend' },
+    { abs: path.join(backendRoot, 'common'), destPrefix: 'backend' },
+    { abs: path.join(backendRoot, 'root'), destPrefix: '' },
+  ];
+  for (const root of required) {
+    if (!fs.existsSync(root.abs)) {
+      throw new Error(`Missing template layer: ${root.abs}`);
+    }
+  }
+  // Optional layers: only present when the frontend/backend needs them.
+  const sourceRoots = [
+    ...required,
+    { abs: path.join(frontendRoot, 'root'), destPrefix: '' },
+    { abs: path.join(backendRoot, options.buildTool), destPrefix: 'backend' },
+    { abs: path.join(backendRoot, `db-${options.database}`), destPrefix: 'backend' },
   ];
 
   const fileOps: PlanFileOp[] = [];
@@ -149,9 +183,7 @@ export function buildGenerationPlan(
       const isTemplate = abs.endsWith('.tmpl');
       const strippedRel = isTemplate ? relFromRoot.slice(0, -'.tmpl'.length) : relFromRoot;
       const renderedRel = isTemplate ? renderTemplate(strippedRel, context) : strippedRel;
-      const destRelPath = root.destPrefix
-        ? `${root.destPrefix}/${renderedRel}`
-        : renderedRel;
+      const destRelPath = root.destPrefix ? `${root.destPrefix}/${renderedRel}` : renderedRel;
       const ext = path.extname(destRelPath).toLowerCase();
       fileOps.push({
         sourceAbsPath: abs,
@@ -159,6 +191,15 @@ export function buildGenerationPlan(
         isTemplate: isTemplate && !BINARY_EXTENSIONS.has(ext),
       });
     }
+  }
+
+  // Layers must never produce the same destination path.
+  const seen = new Set<string>();
+  for (const op of fileOps) {
+    if (seen.has(op.destRelPath)) {
+      throw new Error(`Template layers conflict on ${op.destRelPath}`);
+    }
+    seen.add(op.destRelPath);
   }
 
   fileOps.sort((a, b) => a.destRelPath.localeCompare(b.destRelPath));

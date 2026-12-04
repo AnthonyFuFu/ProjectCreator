@@ -1,6 +1,6 @@
 # ProjectCreator — 架構文件（產生器本身）
 
-> 這份文件描述 ProjectCreator 產生器自身的系統架構。產生出來的 Angular + Spring Boot
+> 這份文件描述 ProjectCreator 產生器自身的系統架構。產生出來的 Angular／React／Vue + Spring Boot
 > 專案有自己的 `docs/architecture.md`（由模板產生），兩者不要混淆。
 
 ## 1. 整體架構
@@ -10,7 +10,7 @@
 │  web/  (React + TS, Vite)│ ───────────────────────▶ │ server/ (Node.js + TypeScript) │
 │  技術組合選擇、專案設定、 │ ◀─────────────────────── │  - REST API                    │
 │  預覽、進度、結果、下載  │   JSON + text/event-stream│  - 生成引擎 (core/generator)   │
-└──────────────────────────┘                           │  - 技術組合註冊表 (stacks)      │
+└──────────────────────────┘                           │  - 前後端選項目錄 (stacks)      │
                                                         │  - 範本渲染 (templates)         │
                                                         │  - 路徑/命令安全檢查 (safety)    │
                                                         │  - ZIP 封裝 (archiver)          │
@@ -24,13 +24,24 @@
 - `web/`：React + TypeScript 單頁應用，使用 Vite 建置，透過 `fetch` 呼叫 `server/` 的 REST
   API，並以 SSE（`EventSource`）訂閱生成進度。
 - `server/`：Node.js + TypeScript（Express）本機服務，提供：
-  - 技術組合查詢 API（由 `stacks/registry.ts` 驅動，可擴充）。
+  - 前後端選項查詢 API（`GET /api/catalog`，由 `stacks/` 驅動，可擴充）。
   - 目標路徑驗證 API。
   - 生成預覽 API（純運算，不寫檔）。
   - 生成執行 API（寫檔 + 可選的白名單驗證指令 + 進度事件 + 日誌）。
   - ZIP 下載 API。
-- `templates/`：各技術組合的範本檔案（含 `.tmpl` 需變數代換的檔案，以及可直接複製的靜態檔，
-  如 Maven/Gradle wrapper 腳本）。第一版僅含 `angular-spring-boot`。
+- `templates/`：分層的範本檔案（含 `.tmpl` 需變數代換的檔案，以及可直接複製的靜態檔，
+  如 Maven/Gradle wrapper 腳本）：
+  - `shared/` → 專案根目錄：與框架無關的文件、Skills、驗證腳本，以 `{{frontendXxx}}`
+    變數描述所選前端。
+  - `frontends/<angular|react|vue>/app/` → `frontend/`；`frontends/<id>/root/` → 專案根目錄
+    （該框架專屬的 Skill）。
+  - `backends/<spring-boot|nestjs|express|fastapi|aspnetcore>/`：
+    - `common/`、`<buildTool>/`（若有）、`db-<database>/`（若有）→ `backend/`；
+    - `root/` → 專案根目錄（該後端的 Skills 與 `scripts/verify/backend.sh|ps1`）；
+    - `fragments/*.md` 不複製，而是成為共用文件中的 `{{backendXxx}}` 變數（如 README 的安裝段落、
+      架構文件的後端結構）；`name.db-<database>.md` 只在選擇該資料庫時使用。每個後端必須提供
+      相同的一組 fragments（測試會檢查）。
+  各層產生的目的路徑不可重複（`fileTree.ts` 會檢查並拒絕衝突）。
 
 ## 2. 模組劃分（server/src）
 
@@ -38,7 +49,9 @@
 server/src/
 ├── index.ts                 Express app 進入點
 ├── stacks/
-│   └── registry.ts          技術組合定義（可擴充的資料結構，非寫死在 UI）
+│   ├── registry.ts          前後端選項目錄（GET /api/catalog）與組合後的 Skills 清單
+│   ├── frontends.ts         各前端框架的說明（供共用文件範本使用）
+│   └── backends.ts          各後端框架的說明、建置工具、資料庫選項與額外範本變數
 ├── core/
 │   ├── validation.ts        輸入驗證（專案名稱、groupId、路徑格式）
 │   ├── pathSafety.ts        路徑穿越防護、非空資料夾／符號連結檢查、覆寫保護
@@ -51,7 +64,7 @@ server/src/
 │   ├── zipper.ts            將輸出目錄打包成 ZIP（排除 node_modules/target 等建置產物）
 │   └── logger.ts            結構化生成日誌（寫入 server/logs/*.json）
 ├── routes/
-│   ├── stacks.ts            GET /api/stacks
+│   ├── catalog.ts           GET /api/catalog
 │   ├── validateTarget.ts    POST /api/validate-target
 │   ├── preview.ts           POST /api/preview
 │   ├── generate.ts          POST /api/generate, GET /api/generate/:id/events|status（status 內含日誌）
@@ -60,26 +73,45 @@ server/src/
 └── types.ts                 共用型別
 ```
 
-## 3. 技術組合註冊表（可擴充設計）
+## 3. 前後端選項目錄（可擴充設計）
+
+前端與後端分開選擇、自由搭配。`GET /api/catalog` 回傳：
 
 ```ts
-interface StackOption { id: string; label: string; }
-interface StackDefinition {
-  id: string;                 // 例如 "angular-spring-boot"
-  label: string;
-  frontend: StackOption;      // 第一版固定 angular，但資料結構支援未來新增
-  backend: StackOption;       // 第一版固定 spring-boot
-  buildTools: StackOption[];  // ["maven", "gradle"]
-  databases: StackOption[];   // ["none", "postgresql"]
-  templateRoot: string;       // 對應 templates/ 下的資料夾
-  skills: string[];           // 此組合要產生的 skill 目錄名稱
+interface Catalog {
+  frontends: { id: string; label: string; description: string }[];   // angular | react | vue
+  backends: {
+    id: string;                 // spring-boot | nestjs | express | fastapi | aspnetcore
+    label: string;
+    description: string;
+    buildTools: StackOption[];  // 依後端而異：maven/gradle、npm、pip、dotnet
+    databases: StackOption[];   // none | postgresql
+  }[];
+}
+// 生成請求
+interface GenerateRequestOptions {
+  frontend: string; backend: string; projectName: string;
+  targetDir: string; buildTool: string; database: string;
 }
 ```
 
-新增一種組合（例如未來的 React + Express）只需要：
-1. 在 `templates/` 下新增對應資料夾與範本。
-2. 在 `registry.ts` 新增一筆 `StackDefinition`。
-UI 與 API 皆從註冊表動態讀取，不需修改畫面程式碼。
+- `stacks/frontends.ts`、`stacks/backends.ts` 為每個框架定義共用文件需要的說明（顯示名稱、
+  Skill 名稱、目錄結構、測試策略、測試／啟動指令、資料庫環境變數…），在 `fileTree.ts` 中轉成
+  `{{frontendXxx}}`／`{{backendXxx}}` 範本變數；後端另可透過 `extraContext()` 提供相依套件區塊等
+  依資料庫而異的內容。
+- 產生的 Skills = 前端 Skill + 後端 Skills（例如 `nestjs-backend`、`database-migrations`）+
+  共用的 `api-contracts`、`testing-validation`。
+- 建置／測試驗證指令依後端定義於 `core/commandWhitelist.ts`（例如 NestJS／Express 為
+  `npm install` → `npm run build` → `npm test`；FastAPI 為建立 `.venv` → `pip install` → `pytest`；
+  ASP.NET Core 為 `dotnet test`），仍只允許白名單內的執行檔。
+
+新增一種框架只需要：
+1. 在 `templates/frontends/<id>/` 或 `templates/backends/<id>/` 放範本（後端需含 `root/` 的 Skills、
+   `scripts/verify/backend.sh|ps1` 與完整的 `fragments/`）。
+2. 在 `stacks/frontends.ts` 或 `stacks/backends.ts` 新增一筆說明；後端另在 `commandWhitelist.ts`
+   定義驗證指令。
+UI 與 API 皆從目錄動態讀取，不需修改畫面程式碼；`test/catalog.test.ts` 會自動對所有
+「前端 × 後端 × 建置工具 × 資料庫」組合檢查範本完整性（無殘留變數、不混入其他框架的檔案與說明）。
 
 ## 4. 生成流程狀態機
 
@@ -152,7 +184,7 @@ web/src/
 
 ## 9. 已知限制
 
-- 第一版僅支援 Angular + Spring Boot 這一種前後端組合；其餘欄位（建置工具、資料庫）可選。
+- 後端目前僅支援 Spring Boot；前端可選 Angular、React、Vue；建置工具與資料庫可選。
 - Gradle 選項內含以官方 Gradle 發行版實際產生的 `gradle-wrapper.jar`；Maven 使用
   「only-script」wrapper（無 jar）。兩者首次建置都需要網路下載建置工具與相依套件。
 - 生成狀態保存在記憶體中（日誌另寫入檔案），server 重新啟動後舊的生成無法再從 UI 開啟或下載。

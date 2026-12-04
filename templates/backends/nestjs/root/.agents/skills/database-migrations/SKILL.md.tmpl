@@ -1,0 +1,53 @@
+---
+name: database-migrations
+description: 新增或修改資料庫結構（資料表、欄位、索引）時使用；本專案資料庫選項為 {{database}}，使用 TypeORM migrations。
+---
+
+# 資料庫與遷移（TypeORM）
+
+## 用途
+
+以 TypeORM migrations 安全地變更 PostgreSQL 結構，避免使用 `synchronize: true` 自動建表造成
+不可預期的結構變化。
+
+## 使用時機
+
+- 新增/修改資料表、欄位、索引或約束。
+- 需要資料遷移（backfill）既有資料。
+
+> 本專案目前的資料庫選項為 `{{database}}`。若為 `none`，代表尚未啟用資料庫：請安裝
+> `@nestjs/typeorm`、`typeorm`、`pg`，建立 `src/database/database.module.ts`（連線字串來自
+> `DATABASE_URL`），並在 `app.module.ts` 匯入後再依下列步驟操作。
+
+## 操作步驟
+
+1. 新增 Entity（`src/<feature>/<name>.entity.ts`），並在功能模組中以
+   `TypeOrmModule.forFeature([Entity])` 註冊。
+2. 建立遷移檔：`npx typeorm migration:create src/database/migrations/<Name>`，在 `up` 撰寫
+   變更、在 `down` 撰寫還原。
+3. `npm run build` 後執行 `npm run migration:run` 套用到 `DATABASE_URL` 指向的資料庫。
+4. Service 透過注入的 Repository 存取資料；新增單元測試時以測試替身取代 Repository，
+   需要真實資料庫的整合測試請使用暫時性的 PostgreSQL（例如 Testcontainers）。
+5. 更新 `docs/architecture.md` 的資料庫章節。
+
+## 架構規範
+
+- `synchronize` 在任何環境都維持 `false`。
+- 已合併的遷移檔不可修改或刪除；需要調整請新增下一個遷移。
+
+## 安全要求
+
+- 連線資訊只來自環境變數，不寫入程式碼或遷移檔。
+- 不在遷移檔中寫入真實個資。
+
+## 完成後檢查
+
+- [ ] 遷移檔已新增且 `up`／`down` 皆可執行。
+- [ ] `npm run build && npm test` 已實際執行並通過。
+- [ ] `docs/architecture.md` 已更新資料庫相關說明。
+
+## 相關參考文件
+
+- `.agents/skills/nestjs-backend/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- TypeORM 官方文件：https://typeorm.io

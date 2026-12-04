@@ -1,0 +1,68 @@
+---
+name: vue-frontend
+description: 在本專案中新增或修改 Vue 前端功能時使用（新頁面、元件、composables、表單、與後端 API 串接）。
+---
+
+# Vue 前端開發
+
+## 用途
+
+指導在 `frontend/` 下以本專案既有慣例（Vite + TypeScript、單檔元件 `<script setup lang="ts">`、
+Composition API、`src/api/` 集中管理 API 呼叫）新增或修改 Vue 功能，確保與後端 API 契約一致
+且有對應測試。
+
+## 使用時機
+
+- 新增頁面、元件或 composable（`useXxx`）。
+- 新增或修改呼叫後端 API 的函式（`src/api/`）。
+- 修改既有畫面的顯示邏輯或狀態管理。
+- 需要調整建置設定（`vite.config.ts`、`tsconfig.json`）。
+
+## 操作步驟
+
+1. 閱讀 `docs/architecture.md` 的「前端結構」與「API 契約」章節，確認要串接的端點。
+2. 於 `frontend/src/` 下新增元件／API 函式：
+   - 元件一律使用 `<script setup lang="ts">` + Composition API（`ref`、`computed`、
+     `onMounted`…），不要使用 Options API。
+   - 可重用的狀態邏輯抽成 `src/composables/useXxx.ts`。
+   - 呼叫後端 API 的邏輯放在 `src/api/*.ts`（參考 `src/api/health.ts`），一律使用相對路徑
+     `/api/...`；不要在元件內直接寫 `fetch`。
+3. 新增對應的測試（與檔案同層的 `*.test.ts`）：
+   - API 函式以 `vi.stubGlobal('fetch', ...)` 替換 `fetch`，驗證呼叫路徑、方法與錯誤處理。
+   - 元件使用 Vue Test Utils（`mount`、`flushPromises`），以輸出的文字／屬性驗證行為。
+4. 若需要路由（Vue Router）或全域狀態（Pinia），先在 `docs/architecture.md` 記錄設計，
+   再加入套件並補上測試。
+5. 執行 `cd frontend && npm install && npm test`，以及 `npm run typecheck`（vue-tsc）
+   確認型別無誤。
+6. 若 API 契約有變動（新增/修改呼叫的端點），依 `.agents/skills/api-contracts/SKILL.md`
+   同步後端與文件。
+
+## 架構規範
+
+- 元件檔名使用 PascalCase（`OrderList.vue`），對應測試為 `OrderList.test.ts`。
+- `defineProps` / `defineEmits` 使用 TypeScript 型別宣告；後端回應需定義對應的 interface。
+- 所有對外 HTTP 呼叫集中在 `src/api/`，方便集中管理錯誤處理與測試替身（mock）。
+
+## 安全要求
+
+- 不在前端程式碼中寫死任何密碼、Token 或 API Key（Vite 的 `import.meta.env` 變數會被打包進
+  前端，**不可**放機密）。
+- 呼叫後端 API 一律使用相對路徑並透過開發期代理（`vite.config.ts`）或正式環境反向代理，
+  不要寫死後端網域或 port。
+- 不要對未經清理的內容使用 `v-html`；Vue 預設會跳脫文字插值。
+
+## 完成後檢查
+
+- [ ] `npm test` 全數通過（已實際執行，不是假設）。
+- [ ] `npm run typecheck` 無錯誤。
+- [ ] 新增的元件／API 函式皆有對應測試。
+- [ ] 若新增 API 呼叫，`docs/architecture.md` 的 API 契約表已更新。
+- [ ] 沒有在程式碼中寫死機密資訊或後端網域。
+
+## 相關參考文件
+
+- `docs/architecture.md`（前端結構、API 契約）
+- `.agents/skills/api-contracts/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- Vue 官方文件：{{frontendDocsUrl}}
+- Vite 官方文件：https://vite.dev

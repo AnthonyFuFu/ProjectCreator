@@ -1,0 +1,66 @@
+---
+name: react-frontend
+description: 在本專案中新增或修改 React 前端功能時使用（新頁面、元件、Hooks、表單、與後端 API 串接）。
+---
+
+# React 前端開發
+
+## 用途
+
+指導在 `frontend/` 下以本專案既有慣例（Vite + TypeScript、函式元件 + Hooks、
+`src/api/` 集中管理 API 呼叫）新增或修改 React 功能，確保與後端 API 契約一致且有對應測試。
+
+## 使用時機
+
+- 新增頁面、元件或自訂 Hook。
+- 新增或修改呼叫後端 API 的函式（`src/api/`）。
+- 修改既有畫面的顯示邏輯或狀態管理。
+- 需要調整建置設定（`vite.config.ts`、`tsconfig.json`）。
+
+## 操作步驟
+
+1. 閱讀 `docs/architecture.md` 的「前端結構」與「API 契約」章節，確認要串接的端點。
+2. 於 `frontend/src/` 下新增元件／API 函式：
+   - 元件一律使用函式元件 + Hooks（`useState`、`useEffect`…），不要新增 class component。
+   - 呼叫後端 API 的邏輯放在 `src/api/*.ts`（參考 `src/api/health.ts`），一律使用相對路徑
+     `/api/...`；不要在元件內直接寫 `fetch`。
+   - 在 `useEffect` 中發出的請求要搭配 `AbortController`，於 cleanup 時取消。
+3. 新增對應的測試（與檔案同層的 `*.test.ts(x)`）：
+   - API 函式以 `vi.stubGlobal('fetch', ...)` 替換 `fetch`，驗證呼叫路徑、方法與錯誤處理。
+   - 元件使用 React Testing Library（`render`、`screen`、`findBy*`），以使用者看得到的
+     文字／角色查詢元素，不要依賴實作細節。
+4. 若需要路由，先在 `docs/architecture.md` 記錄設計，再引入路由套件並補上測試。
+5. 執行 `cd frontend && npm install && npm test`，以及 `npm run typecheck` 確認型別無誤。
+6. 若 API 契約有變動（新增/修改呼叫的端點），依 `.agents/skills/api-contracts/SKILL.md`
+   同步後端與文件。
+
+## 架構規範
+
+- 元件檔名使用 PascalCase（`OrderList.tsx`），對應測試為 `OrderList.test.tsx`。
+- TypeScript strict 模式；不要使用 `any` 規避型別錯誤，後端回應需定義對應的 interface。
+- 所有對外 HTTP 呼叫集中在 `src/api/`，方便集中管理錯誤處理與測試替身（mock）。
+- 共用狀態優先使用 props 與 Context；確有需要才引入狀態管理套件，並在文件中說明原因。
+
+## 安全要求
+
+- 不在前端程式碼中寫死任何密碼、Token 或 API Key（Vite 的 `import.meta.env` 變數會被打包進
+  前端，**不可**放機密）。
+- 呼叫後端 API 一律使用相對路徑並透過開發期代理（`vite.config.ts`）或正式環境反向代理，
+  不要寫死後端網域或 port。
+- 不要使用 `dangerouslySetInnerHTML` 插入未經清理的內容；React 預設會跳脫文字插值。
+
+## 完成後檢查
+
+- [ ] `npm test` 全數通過（已實際執行，不是假設）。
+- [ ] `npm run typecheck` 無錯誤。
+- [ ] 新增的元件／API 函式皆有對應測試。
+- [ ] 若新增 API 呼叫，`docs/architecture.md` 的 API 契約表已更新。
+- [ ] 沒有在程式碼中寫死機密資訊或後端網域。
+
+## 相關參考文件
+
+- `docs/architecture.md`（前端結構、API 契約）
+- `.agents/skills/api-contracts/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- React 官方文件：{{frontendDocsUrl}}
+- Vite 官方文件：https://vite.dev

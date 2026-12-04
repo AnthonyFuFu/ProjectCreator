@@ -1,0 +1,17 @@
+using Microsoft.AspNetCore.Mvc;
+
+namespace {{pascalName}}.Api.Controllers;
+
+/// <summary>
+/// Minimal health endpoint consumed by the frontend starter page
+/// (see docs/architecture.md for the API contract).
+/// </summary>
+[ApiController]
+[Route("api/health")]
+public class HealthController : ControllerBase
+{
+    [HttpGet]
+    public ActionResult<HealthStatus> Get() => new HealthStatus("UP");
+}
+
+public record HealthStatus(string Status);

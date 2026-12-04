@@ -2,10 +2,10 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GenerationState } from '../api/types';
-import { makeState, preview, stack } from './fixtures';
+import { catalog, makeState, preview } from './fixtures';
 
 const mocks = vi.hoisted(() => ({
-  listStacks: vi.fn(),
+  getCatalog: vi.fn(),
   validateTarget: vi.fn(),
   preview: vi.fn(),
   startGeneration: vi.fn(),
@@ -27,7 +27,7 @@ let push: (s: GenerationState) => void = () => undefined;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.listStacks.mockResolvedValue([stack]);
+  mocks.getCatalog.mockResolvedValue(catalog);
   mocks.validateTarget.mockResolvedValue({ ok: true, outputPath: '/tmp/work/demo-app' });
   mocks.preview.mockResolvedValue(preview);
   mocks.startGeneration.mockResolvedValue({ id: 'gen-1', phase: 'generating', outputPath: '/tmp/work/demo-app' });
@@ -52,10 +52,37 @@ async function goToPreview(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ProjectCreator wizard', () => {
-  it('loads stacks from the registry API', async () => {
+  it('loads frontends and backends from the catalog API', async () => {
     render(<App />);
-    expect(await screen.findByText('Angular + Java Spring Boot')).toBeInTheDocument();
-    expect(mocks.listStacks).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('radio', { name: /Angular/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Java \+ Spring Boot/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Node\.js \+ NestJS/ })).toBeInTheDocument();
+    expect(mocks.getCatalog).toHaveBeenCalledOnce();
+  });
+
+  it('offers the build tools of the selected backend and sends both selections', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('radio', { name: /React/ }));
+    await user.click(screen.getByRole('radio', { name: /Node\.js \+ NestJS/ }));
+    expect(screen.getByText(/將產生：/)).toHaveTextContent('React 前端 + Node.js + NestJS 後端');
+    await user.click(screen.getByRole('button', { name: '下一步：專案設定' }));
+
+    expect(screen.getByLabelText('npm')).toBeChecked();
+    expect(screen.queryByLabelText('Maven')).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('專案名稱'), 'demo-app');
+    await user.type(screen.getByLabelText('目標資料夾（絕對路徑）'), '/tmp/work');
+    await user.click(screen.getByRole('button', { name: '下一步：預覽' }));
+    await screen.findByRole('heading', { name: '3. 預覽並確認' });
+    expect(mocks.preview).toHaveBeenCalledWith({
+      frontend: 'react',
+      backend: 'nestjs',
+      projectName: 'demo-app',
+      targetDir: '/tmp/work',
+      buildTool: 'npm',
+      database: 'none',
+    });
   });
 
   it('blocks preview while settings are invalid and shows the reason', async () => {
@@ -86,7 +113,8 @@ describe('ProjectCreator wizard', () => {
     await goToPreview(user);
 
     expect(mocks.preview).toHaveBeenCalledWith({
-      stackId: 'angular-spring-boot',
+      frontend: 'angular',
+      backend: 'spring-boot',
       projectName: 'demo-app',
       targetDir: '/tmp/work',
       buildTool: 'gradle',

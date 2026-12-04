@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
-import type { PreviewResult, StackDefinition } from '../api/types';
+import type { BackendOption, FrontendOption, PreviewResult } from '../api/types';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { validateProjectName, validateTargetDir, type ProjectSettings as Settings } from '../state/wizard';
 
 interface Props {
-  stack: StackDefinition;
+  frontend: FrontendOption;
+  backend: BackendOption;
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   onBack: () => void;
@@ -13,7 +14,7 @@ interface Props {
 }
 
 /** Step 2 — project name, target folder, build tool and database. */
-export function ProjectSettings({ stack, settings, onChange, onBack, onPreview }: Props) {
+export function ProjectSettings({ frontend, backend, settings, onChange, onBack, onPreview }: Props) {
   const [touched, setTouched] = useState({ projectName: false, targetDir: false });
   const [targetCheck, setTargetCheck] = useState<{ ok: boolean; message: string }>();
   const [submitError, setSubmitError] = useState<string>();
@@ -41,7 +42,7 @@ export function ProjectSettings({ stack, settings, onChange, onBack, onPreview }
     setBusy(true);
     setSubmitError(undefined);
     try {
-      const preview = await api.preview({ stackId: stack.id, ...settings });
+      const preview = await api.preview({ frontend: frontend.id, backend: backend.id, ...settings });
       onPreview(preview);
     } catch (e) {
       setSubmitError((e as Error).message);
@@ -58,7 +59,9 @@ export function ProjectSettings({ stack, settings, onChange, onBack, onPreview }
   return (
     <section>
       <h2>2. 專案設定</h2>
-      <p className="muted">技術架構：{stack.label}</p>
+      <p className="muted">
+        技術架構：{frontend.label} + {backend.label}
+      </p>
       <form onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="projectName">專案名稱</label>
@@ -113,7 +116,7 @@ export function ProjectSettings({ stack, settings, onChange, onBack, onPreview }
 
         <fieldset className="field">
           <legend>建置工具</legend>
-          {stack.buildTools.map((b) => (
+          {backend.buildTools.map((b) => (
             <label key={b.id} className="inline">
               <input
                 type="radio"
@@ -130,7 +133,7 @@ export function ProjectSettings({ stack, settings, onChange, onBack, onPreview }
 
         <fieldset className="field">
           <legend>資料庫</legend>
-          {stack.databases.map((d) => (
+          {backend.databases.map((d) => (
             <label key={d.id} className="inline">
               <input
                 type="radio"

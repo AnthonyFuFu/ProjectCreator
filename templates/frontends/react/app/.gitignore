@@ -1,0 +1,15 @@
+# Dependencies & build output
+/node_modules
+/dist
+/coverage
+*.tsbuildinfo
+npm-debug.log*
+
+# IDEs and editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# System files
+.DS_Store
+Thumbs.db

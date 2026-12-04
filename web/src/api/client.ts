@@ -3,7 +3,7 @@ import type {
   GenerationState,
   PlannedCommand,
   PreviewResult,
-  StackDefinition,
+  Catalog,
 } from './types';
 
 const BASE = '/api';
@@ -52,9 +52,8 @@ function post<T>(path: string, payload?: unknown): Promise<T> {
 }
 
 export const api = {
-  async listStacks(): Promise<StackDefinition[]> {
-    const { stacks } = await request<{ stacks: StackDefinition[] }>('/stacks');
-    return stacks;
+  getCatalog(): Promise<Catalog> {
+    return request<Catalog>('/catalog');
   },
 
   validateTarget(targetDir: string, projectName: string): Promise<{ ok: true; outputPath: string }> {

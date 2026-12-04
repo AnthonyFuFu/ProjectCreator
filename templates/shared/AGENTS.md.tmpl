@@ -1,0 +1,60 @@
+# AGENTS.md — {{projectName}}
+
+本文件是 AI Agent（或任何開發者）在這個專案工作時必須遵守的共通規則。
+本專案由 ProjectCreator 產生（技術組合：{{stackLabel}}，建置工具：{{buildTool}}，
+資料庫：{{database}}）。
+
+## 1. 專案結構
+
+```
+{{projectName}}/
+├── AGENTS.md                 本檔案
+├── project.config.json       架構選項與產生器版本
+├── docs/
+│   ├── architecture.md       系統架構、API、資料庫與資料流
+│   └── acceptance-criteria.md 功能驗收條件
+├── .agents/skills/           依架構產生的 Agent Skills
+├── frontend/                 {{frontendLabel}} 專案
+├── backend/                  {{backendLabel}} 專案
+├── scripts/verify/           建置與測試驗證腳本
+└── .env.example               環境變數範例（不含真實密碼）
+```
+
+## 2. 開始之前
+
+1. 閱讀 `docs/architecture.md` 了解系統架構與 API 約定。
+2. 閱讀 `docs/acceptance-criteria.md` 了解目前的功能驗收條件。
+3. 查閱 `.agents/skills/` 下與你任務相關的 Skill，依其「操作步驟」執行。
+
+## 3. 開發規範
+
+- 前端：{{frontendConventions}}
+  詳細流程見 `.agents/skills/{{frontendSkill}}/SKILL.md`。
+- 後端：{{backendConventions}}
+  詳細流程見 `.agents/skills/{{backendSkill}}/SKILL.md`。
+- API 契約變更（新增/修改端點）務必同步更新 `docs/architecture.md` 與
+  `.agents/skills/api-contracts/SKILL.md` 所描述的流程。
+- 資料庫結構變更請使用遷移工具（見 `.agents/skills/database-migrations/SKILL.md`），
+  不要手動修改既有遷移檔。
+
+## 4. 測試與驗證（完成任何任務前必須執行）
+
+- 後端：於 `backend/` 執行 `{{backendTestCommand}}`。
+- 前端：於 `frontend/` 執行 `npm install && npm test`。
+- 也可直接執行 `scripts/verify/verify.sh`（或 Windows 上的
+  `scripts/verify/verify.ps1`）一次跑完前後端驗證。
+- 不可宣稱測試通過卻未實際執行；若測試因環境限制無法執行，需清楚說明原因。
+
+## 5. 安全規則
+
+- 不可將真實密碼、Token、API Key 寫入原始碼或設定檔；一律透過環境變數讀取，
+  範例值放在 `.env.example`。
+- 不可執行來源不明或未經檢查的 shell 指令；新增建置/驗證腳本前，先確認指令用途。
+- 新增外部相依套件前，確認其授權條款與必要性。
+
+## 6. 提交前檢查清單
+
+- [ ] 相關的後端與前端測試皆已實際執行並通過（或清楚記錄失敗/略過原因）。
+- [ ] 新增或修改的 API 已更新 `docs/architecture.md`。
+- [ ] 沒有任何密碼/金鑰被寫入版本控制。
+- [ ] 更新 `docs/acceptance-criteria.md`（若驗收條件有變化）。

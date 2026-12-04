@@ -10,10 +10,10 @@ AI Agent 繼續開發」的完整專案骨架（含文件、測試起始設定�
 
 ProjectCreator 不是它所產生之專案的一部分；兩者技術棧完全獨立：
 
-| | ProjectCreator 本身 | 第一版支援產生的專案 |
+| | ProjectCreator 本身 | 目前支援產生的專案 |
 |---|---|---|
-| 前端 | React + TypeScript | Angular |
-| 後端/服務 | Node.js + TypeScript（本機生成服務） | Java + Spring Boot |
+| 前端 | React + TypeScript | Angular、React 或 Vue（使用者選擇）|
+| 後端/服務 | Node.js + TypeScript（本機生成服務） | Spring Boot、NestJS、Express、FastAPI 或 ASP.NET Core（使用者選擇）|
 | 建置工具 | npm / Vite | Maven 或 Gradle（使用者選擇）|
 | 資料庫 | 無（純本機檔案操作） | PostgreSQL（可選）|
 
@@ -24,7 +24,7 @@ ProjectCreator 不是它所產生之專案的一部分；兩者技術棧完全�
 
 ## 3. 使用者流程（第一版）
 
-1. 選擇技術架構（第一版僅 Angular + Spring Boot，但介面需可擴充其他組合）。
+1. 選擇技術架構：分別選擇前端與後端（介面需可擴充其他框架）。
 2. 輸入新專案名稱。
 3. 指定目標資料夾（絕對路徑）。
 4. 選擇建置工具（Maven／Gradle）與是否啟用 PostgreSQL。
@@ -39,7 +39,9 @@ ProjectCreator 不是它所產生之專案的一部分；兩者技術棧完全�
 
 ### 4.1 技術組合選擇
 - 以可擴充的「技術組合註冊表」驅動 UI，不把選項寫死在畫面或產生邏輯裡。
-- 第一版僅開放一種前後端組合（Angular + Spring Boot），但建置工具與資料庫為獨立可選維度。
+- 前端（Angular／React／Vue）與後端（Spring Boot／NestJS／Express／FastAPI／ASP.NET Core）分開選擇、自由搭配；
+  建置工具依所選後端提供（例如只有 Spring Boot 有 Maven／Gradle），資料庫為獨立可選維度。
+- 共用文件（AGENTS.md、架構文件、Skills）需依所選前端框架產生對應內容，不可殘留其他框架的說明。
 
 ### 4.2 專案設定
 - 專案名稱：需符合安全的命名規則（小寫英數字與連字號），用於資料夾名稱、Java package、
@@ -61,7 +63,7 @@ ProjectCreator 不是它所產生之專案的一部分；兩者技術棧完全�
   `npm install`），且執行前即顯示其用途；不可執行任意使用者輸入的 shell 指令。
 
 ### 4.5 驗證
-- 生成完成後，嘗試執行後端（Maven/Gradle）與前端（npm）可用的建置／測試指令。
+- 生成完成後，嘗試執行所選後端（Maven/Gradle、npm、pip、dotnet）與前端（npm）可用的建置／測試指令。
 - 顯示實際執行結果（成功／失敗／略過原因），不可宣稱已通過未實際執行的測試。
 
 ### 4.6 結果與下一步
@@ -93,6 +95,5 @@ ProjectCreator 不是它所產生之專案的一部分；兩者技術棧完全�
 
 ## 7. 本版範圍外（未來可能擴充）
 
-- 其他前端框架（React、Vue）、其他後端框架（Node/Express、.NET）。
 - 直接部署或雲端資源建立。
 - 多專案組合（monorepo）生成。

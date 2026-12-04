@@ -42,14 +42,16 @@ export function App() {
       <main>
         {wizard.step === 'stack' && (
           <StackSelect
-            selectedId={wizard.stack?.id}
-            onSelect={(stack) => dispatch({ type: 'selectStack', stack })}
+            selectedFrontendId={wizard.frontend?.id}
+            selectedBackendId={wizard.backend?.id}
+            onSelect={(frontend, backend) => dispatch({ type: 'selectStack', frontend, backend })}
           />
         )}
 
-        {wizard.step === 'settings' && wizard.stack && (
+        {wizard.step === 'settings' && wizard.frontend && wizard.backend && (
           <ProjectSettings
-            stack={wizard.stack}
+            frontend={wizard.frontend}
+            backend={wizard.backend}
             settings={wizard.settings}
             onChange={(settings) => dispatch({ type: 'updateSettings', settings })}
             onBack={() => dispatch({ type: 'goTo', step: 'stack' })}

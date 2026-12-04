@@ -11,9 +11,25 @@ export const ZIP_EXCLUDED_DIRS = [
   'frontend/node_modules',
   'frontend/.angular',
   'frontend/dist',
+  'frontend/coverage',
+  // Spring Boot
   'backend/target',
   'backend/build',
   'backend/.gradle',
+  // Node.js backends
+  'backend/node_modules',
+  'backend/dist',
+  'backend/coverage',
+  // Python backend
+  'backend/.venv',
+  'backend/.pytest_cache',
+  'backend/**/__pycache__',
+  // .NET backend
+  'backend/src/*/bin',
+  'backend/src/*/obj',
+  'backend/tests/*/bin',
+  'backend/tests/*/obj',
+  'backend/TestResults',
 ];
 
 /**

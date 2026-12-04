@@ -1,0 +1,71 @@
+# {{projectName}} — 系統架構
+
+> 由 ProjectCreator 產生（產生器版本 {{generatorVersion}}，產生時間 {{generatedAt}}）。
+
+## 1. 技術組合
+
+| 項目 | 選擇 |
+|---|---|
+| 前端 | {{frontendLabel}} |
+| 後端 | {{backendLabel}} |
+| 建置工具 | {{buildTool}} |
+| 資料庫 | {{database}} |
+
+## 2. 整體架構
+
+```
+frontend/  {{frontendLabel}}（開發時由 {{frontendDevServer}} 提供，預設埠 {{frontendDevPort}}）
+    │
+    │  HTTP (JSON) /api/*
+    │  （開發時由前端開發伺服器代理，設定見 {{frontendProxyConfig}}）
+    ▼
+backend/   {{backendLabel}}（預設埠 8080）
+    │
+    │  （database = {{database}}）
+    ▼
+PostgreSQL（若啟用）
+```
+
+## 3. API 契約（起始版本）
+
+| 方法 | 路徑 | 說明 | 回應範例 |
+|---|---|---|---|
+| GET | `/api/health` | 健康檢查，前端啟動畫面會呼叫此端點 | `{"status":"UP"}` |
+{{backendApiExtraRows}}
+
+新增 API 時，請同步更新本表與 `.agents/skills/api-contracts/SKILL.md` 所述的流程，
+並在後端新增對應的 Controller 測試。
+
+## 4. 資料庫與資料流
+
+資料庫選項：`{{database}}`。
+
+{{backendDatabase}}
+
+## 5. 前端結構
+
+```
+{{frontendStructureBlock}}
+```
+
+新增或修改前端功能時，請依 `.agents/skills/{{frontendSkill}}/SKILL.md` 的流程進行。
+
+## 6. 後端結構
+
+{{backendArchitectureStructure}}
+
+新增或修改後端功能時，請依 `.agents/skills/{{backendSkill}}/SKILL.md` 的流程進行。
+
+## 7. 測試策略
+
+- {{backendTestStrategy}}
+- {{frontendTestStrategy}}
+- 兩者皆可離線執行（不需要對外網路），資料庫相關的整合測試請使用暫時性的 PostgreSQL（例如 Testcontainers）
+  （見 `.agents/skills/testing-validation/SKILL.md`）。
+
+## 8. 已知限制
+
+- 這是一個「起始骨架」，尚未包含實際業務功能，請依 `docs/acceptance-criteria.md`
+  與產品需求逐步擴充。
+- 預設的後端測試刻意不連線資料庫，因此在尚未提供真實資料庫連線前仍可成功建置；
+  這不代表資料庫相關程式碼已完整測試。

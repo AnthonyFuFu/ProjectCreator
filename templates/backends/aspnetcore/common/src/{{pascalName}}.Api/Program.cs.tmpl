@@ -1,0 +1,14 @@
+// Entry point. Listens on http://localhost:8080 (see appsettings.json "Urls").{{dotnetDbUsing}}
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllers();{{dotnetDbRegistration}}
+
+var app = builder.Build();
+
+app.MapControllers();
+
+app.Run();
+
+// Exposes the implicit Program class to WebApplicationFactory in the test project.
+public partial class Program { }

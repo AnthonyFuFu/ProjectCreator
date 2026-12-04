@@ -8,25 +8,36 @@ export interface StackOption {
   description?: string;
 }
 
-/**
- * A pluggable technology-combination definition. Adding a new combination only
- * requires a new entry here plus a matching folder under templates/ — the API
- * and UI read this registry at runtime instead of hard-coding options.
- */
-export interface StackDefinition {
+/** A frontend framework the user can pick (GET /api/catalog). */
+export interface FrontendOption {
   id: string;
   label: string;
   description: string;
-  frontend: StackOption;
-  backend: StackOption;
+}
+
+/**
+ * A backend framework the user can pick (GET /api/catalog). Build tools and
+ * databases depend on the backend (e.g. only Spring Boot offers Maven/Gradle).
+ * Frontends and backends combine freely; adding either only requires a
+ * profile in stacks/frontends.ts or stacks/backends.ts plus its template
+ * folder — the API and UI read the catalog at runtime.
+ */
+export interface BackendOption {
+  id: string;
+  label: string;
+  description: string;
   buildTools: StackOption[];
   databases: StackOption[];
-  templateRoot: string;
-  skills: string[];
+}
+
+export interface Catalog {
+  frontends: FrontendOption[];
+  backends: BackendOption[];
 }
 
 export interface GenerateRequestOptions {
-  stackId: string;
+  frontend: string;
+  backend: string;
   projectName: string;
   targetDir: string;
   buildTool: string;

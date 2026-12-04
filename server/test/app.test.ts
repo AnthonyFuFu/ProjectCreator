@@ -23,10 +23,42 @@ describe('HTTP API', () => {
     expect(res.body.ok).toBe(true);
   });
 
-  it('GET /api/stacks returns the stack registry', async () => {
-    const res = await request(app).get('/api/stacks');
+  it('GET /api/catalog returns selectable frontends and backends', async () => {
+    const res = await request(app).get('/api/catalog');
     expect(res.status).toBe(200);
-    expect(res.body.stacks[0].id).toBe('angular-spring-boot');
+    expect(res.body.frontends.map((f: { id: string }) => f.id)).toEqual(['angular', 'react', 'vue']);
+    expect(res.body.backends.map((b: { id: string }) => b.id)).toEqual([
+      'spring-boot',
+      'nestjs',
+      'express',
+      'fastapi',
+      'aspnetcore',
+    ]);
+  });
+
+  it('POST /api/preview rejects a build tool the backend does not offer', async () => {
+    const res = await request(app).post('/api/preview').send({
+      frontend: 'react',
+      backend: 'nestjs',
+      projectName: 'safe-app',
+      targetDir: tmpRoot,
+      buildTool: 'maven',
+      database: 'none',
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('maven');
+  });
+
+  it('POST /api/preview rejects an unknown backend', async () => {
+    const res = await request(app).post('/api/preview').send({
+      frontend: 'react',
+      backend: 'rails',
+      projectName: 'safe-app',
+      targetDir: tmpRoot,
+      buildTool: 'npm',
+      database: 'none',
+    });
+    expect(res.status).toBe(400);
   });
 
   it('POST /api/validate-target rejects path traversal in projectName', async () => {
@@ -50,7 +82,8 @@ describe('HTTP API', () => {
     const res = await request(app)
       .post('/api/preview')
       .send({
-        stackId: 'angular-spring-boot',
+        frontend: 'angular',
+        backend: 'spring-boot',
         projectName: 'safe-app',
         targetDir: tmpRoot,
         buildTool: 'maven',
@@ -66,7 +99,8 @@ describe('HTTP API', () => {
     const res = await request(app)
       .post('/api/generate')
       .send({
-        stackId: 'angular-spring-boot',
+        frontend: 'angular',
+        backend: 'spring-boot',
         projectName: 'Invalid Name!',
         targetDir: tmpRoot,
         buildTool: 'maven',

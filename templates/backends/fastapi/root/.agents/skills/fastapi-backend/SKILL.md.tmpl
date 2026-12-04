@@ -1,0 +1,56 @@
+---
+name: fastapi-backend
+description: 在本專案中新增或修改 FastAPI 後端功能時使用（新 API 端點、APIRouter、Pydantic model、dependency、設定）。
+---
+
+# FastAPI 後端開發
+
+## 用途
+
+指導在 `backend/` 下以 FastAPI 慣例（`APIRouter` 分資源、Pydantic model 定義請求／回應、
+`Depends` 注入相依）新增或修改 API，確保與 `docs/architecture.md` 的契約一致且有測試。
+
+## 使用時機
+
+- 新增或修改 REST API 端點。
+- 新增商業邏輯、dependency 或設定。
+- 調整相依套件（`requirements*.txt`）。
+
+## 操作步驟
+
+1. 先依 `.agents/skills/api-contracts/SKILL.md` 在 `docs/architecture.md` 定義或更新契約。
+2. 在 `app/routers/<resource>.py` 建立 `APIRouter(prefix="/api/<resource>")`，並在
+   `app/main.py` 的 `create_app()` 以 `app.include_router(...)` 註冊。
+3. 請求與回應一律以 Pydantic model 定義並設定 `response_model`；商業邏輯放在
+   `app/services/`，透過 `Depends` 注入，方便測試時以 `app.dependency_overrides` 替換。
+4. 所有函式加上型別標註。
+5. 在 `tests/test_<resource>.py` 以 `TestClient(create_app())` 驗證狀態碼與回應格式
+   （參考 `tests/test_health.py`）。
+6. 於 `backend/` 執行 `.venv/bin/python -m pytest`（Windows：`.venv\Scripts\python.exe -m pytest`）。
+7. 新增相依套件時同步更新 `requirements.txt`（執行期）或 `requirements-dev.txt`（測試用），並設定版本範圍。
+
+## 架構規範
+
+- 路徑一律以 `/api/` 開頭；錯誤以 `HTTPException` 回應 JSON，不回傳堆疊。
+- 設定來自環境變數（`os.environ`），不要寫死在程式碼中。
+- 同步與非同步不要混用阻塞 I/O：`async def` 端點中不可呼叫阻塞函式。
+
+## 安全要求
+
+- 不在程式碼或設定檔寫入真實密碼、Token；需要的值放在環境變數並在 `.env.example` 列出欄位。
+- 不要把使用者輸入直接拼接成 SQL；使用 SQLAlchemy 的查詢 API 或綁定參數。
+- 新增會修改資料的端點前，確認是否需要驗證與授權。
+
+## 完成後檢查
+
+- [ ] pytest 已實際執行並通過。
+- [ ] 新增／修改的端點皆有測試，並已更新 `docs/architecture.md` 的 API 契約表。
+- [ ] 沒有機密資訊寫入版本控制。
+
+## 相關參考文件
+
+- `docs/architecture.md`
+- `.agents/skills/api-contracts/SKILL.md`
+- `.agents/skills/database-migrations/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- FastAPI 官方文件：{{backendDocsUrl}}

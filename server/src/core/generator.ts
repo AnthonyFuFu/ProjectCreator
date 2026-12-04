@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
-import { getStack } from '../stacks/registry';
+import { Selection, resolveSelection } from '../stacks/registry';
 import { ValidationError, assertValidProjectName } from './validation';
 import { resolveSafeOutputPath, assertWithinRoot } from './pathSafety';
 import { buildGenerationPlan, toFileTreeEntries } from './fileTree';
@@ -22,19 +22,23 @@ export function getTemplatesDir(): string {
   return TEMPLATES_DIR;
 }
 
-function validateOptions(options: GenerateRequestOptions) {
-  const stack = getStack(options.stackId);
-  if (!stack) {
-    throw new ValidationError(`未知的技術組合：${options.stackId}`);
+function validateOptions(options: GenerateRequestOptions): Selection {
+  if (!options || typeof options !== 'object') {
+    throw new ValidationError('請求內容格式不正確。');
+  }
+  const selection = resolveSelection(options);
+  if (!selection) {
+    throw new ValidationError(`未知的前端或後端選項：${String(options.frontend)} / ${String(options.backend)}`);
   }
   assertValidProjectName(options.projectName);
-  if (!stack.buildTools.some((b) => b.id === options.buildTool)) {
-    throw new ValidationError(`技術組合 ${stack.id} 不支援建置工具：${options.buildTool}`);
+  const { backend } = selection;
+  if (!backend.buildTools.some((b) => b.id === options.buildTool)) {
+    throw new ValidationError(`後端 ${backend.label} 不支援建置工具：${options.buildTool}`);
   }
-  if (!stack.databases.some((d) => d.id === options.database)) {
-    throw new ValidationError(`技術組合 ${stack.id} 不支援資料庫選項：${options.database}`);
+  if (!backend.databases.some((d) => d.id === options.database)) {
+    throw new ValidationError(`後端 ${backend.label} 不支援資料庫選項：${options.database}`);
   }
-  return stack;
+  return selection;
 }
 
 /**
@@ -43,9 +47,9 @@ function validateOptions(options: GenerateRequestOptions) {
  * POST /api/preview endpoint that the UI must show before the user confirms.
  */
 export function previewGeneration(options: GenerateRequestOptions): PreviewResult {
-  const stack = validateOptions(options);
+  const selection = validateOptions(options);
   const { outputPath } = resolveSafeOutputPath(options.targetDir, options.projectName);
-  const plan = buildGenerationPlan(stack, options, TEMPLATES_DIR);
+  const plan = buildGenerationPlan(selection, options, TEMPLATES_DIR);
   const files = toFileTreeEntries(plan.fileOps);
   const commands = buildGenerationTimeCommands(outputPath);
 
@@ -53,6 +57,11 @@ export function previewGeneration(options: GenerateRequestOptions): PreviewResul
   if (options.database === 'none') {
     warnings.push('未啟用資料庫：後端僅提供健康檢查端點，無資料存取程式碼。');
   }
+  warnings.push(
+    `建置／測試驗證需要本機環境：後端 ${selection.backend.requirements}；前端 ${
+      selection.frontend.id === 'angular' ? 'Node.js ≥ 22.22.3 或 ≥ 24.15.0' : 'Node.js ≥ 22.12'
+    }。`
+  );
   if (options.buildTool === 'gradle') {
     warnings.push('Gradle 選項內含 Gradle Wrapper，首次建置仍需要網路下載 Gradle 發行版快取。');
   }
@@ -68,9 +77,9 @@ export function previewGeneration(options: GenerateRequestOptions): PreviewResul
  * event emitter and can be read via GET /api/generate/:id/status or SSE.
  */
 export function startGeneration(options: GenerateRequestOptions): GenerationState {
-  const stack = validateOptions(options);
+  const selection = validateOptions(options);
   const { outputPath } = resolveSafeOutputPath(options.targetDir, options.projectName);
-  const plan = buildGenerationPlan(stack, options, TEMPLATES_DIR);
+  const plan = buildGenerationPlan(selection, options, TEMPLATES_DIR);
   const commands = buildGenerationTimeCommands(outputPath);
 
   const id = uuidv4();

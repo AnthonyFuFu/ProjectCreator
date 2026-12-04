@@ -1,0 +1,55 @@
+---
+name: nestjs-backend
+description: 在本專案中新增或修改 NestJS 後端功能時使用（新 API 端點、Module、Service、驗證、設定）。
+---
+
+# NestJS 後端開發
+
+## 用途
+
+指導在 `backend/` 下以 NestJS 的模組化慣例（Module + Controller + Service、依賴注入）新增或
+修改 API，確保與 `docs/architecture.md` 的 API 契約一致，且有對應測試。
+
+## 使用時機
+
+- 新增或修改 REST API 端點。
+- 新增商業邏輯（Service）或新的功能模組。
+- 調整設定（環境變數、連接埠、資料庫連線）。
+
+## 操作步驟
+
+1. 先依 `.agents/skills/api-contracts/SKILL.md` 在 `docs/architecture.md` 定義或更新契約。
+2. 每個功能建立一個資料夾（例如 `src/orders/`），包含 `orders.module.ts`、
+   `orders.controller.ts`、`orders.service.ts`，並在 `app.module.ts` 匯入該模組。
+3. Controller 只負責 HTTP（路由、參數、狀態碼），商業邏輯放在 Service，透過建構子注入。
+4. 路徑一律以 `api/` 開頭（例如 `@Controller('api/orders')`）。本專案為 ESM：相對路徑 import 需寫 `.js` 副檔名。
+5. 請求內容需驗證；需要時引入 `class-validator` + `ValidationPipe`，並在文件中說明。
+6. 新增 `*.spec.ts`（Vitest）：Service 以單元測試涵蓋邏輯；Controller 以 `Test.createTestingModule`
+   + supertest 驗證狀態碼與回應格式（參考 `src/health/health.controller.spec.ts`）。
+7. 於 `backend/` 執行 `npm run build && npm test`，確認編譯與測試皆通過。
+
+## 架構規範
+
+- TypeScript strict 模式；回應與請求型別以 interface／class 明確定義，不使用 `any`。
+- 設定一律來自環境變數（`process.env`），不要寫死在程式碼中。
+- 例外以 Nest 內建的 `HttpException` 子類別（如 `NotFoundException`）表達，不回傳原始堆疊。
+
+## 安全要求
+
+- 不在程式碼或設定檔寫入真實密碼、Token；需要的值放在環境變數並在 `.env.example` 列出欄位。
+- 新增會修改資料的端點前，確認是否需要驗證與授權（Guard）。
+- 不要把使用者輸入直接拼接成 SQL；使用 TypeORM 的參數化查詢或 Repository API。
+
+## 完成後檢查
+
+- [ ] `npm run build` 與 `npm test` 已實際執行並通過。
+- [ ] 新增／修改的端點皆有測試，並已更新 `docs/architecture.md` 的 API 契約表。
+- [ ] 沒有機密資訊寫入版本控制。
+
+## 相關參考文件
+
+- `docs/architecture.md`
+- `.agents/skills/api-contracts/SKILL.md`
+- `.agents/skills/database-migrations/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- NestJS 官方文件：{{backendDocsUrl}}

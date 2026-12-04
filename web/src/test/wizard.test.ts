@@ -6,25 +6,34 @@ import {
   validateTargetDir,
   wizardReducer,
 } from '../state/wizard';
-import { preview, stack } from './fixtures';
+import { angular, nestjs, preview, react, springBoot } from './fixtures';
 
 describe('wizardReducer', () => {
   it('selecting a stack moves to settings and defaults build tool / database', () => {
-    const s = wizardReducer(initialWizardState, { type: 'selectStack', stack });
+    const s = wizardReducer(initialWizardState, { type: 'selectStack', frontend: angular, backend: springBoot });
     expect(s.step).toBe('settings');
     expect(s.settings.buildTool).toBe('maven');
     expect(s.settings.database).toBe('none');
   });
 
   it('keeps a still-valid build tool when re-selecting a stack', () => {
-    let s = wizardReducer(initialWizardState, { type: 'selectStack', stack });
+    let s = wizardReducer(initialWizardState, { type: 'selectStack', frontend: angular, backend: springBoot });
     s = wizardReducer(s, { type: 'updateSettings', settings: { buildTool: 'gradle' } });
-    s = wizardReducer(s, { type: 'selectStack', stack });
+    s = wizardReducer(s, { type: 'selectStack', frontend: angular, backend: springBoot });
     expect(s.settings.buildTool).toBe('gradle');
   });
 
+  it('switching to a backend without the current build tool falls back to its first option', () => {
+    let s = wizardReducer(initialWizardState, { type: 'selectStack', frontend: angular, backend: springBoot });
+    s = wizardReducer(s, { type: 'updateSettings', settings: { buildTool: 'gradle', database: 'postgresql' } });
+    s = wizardReducer(s, { type: 'selectStack', frontend: react, backend: nestjs });
+    expect(s.settings.buildTool).toBe('npm');
+    expect(s.settings.database).toBe('postgresql');
+    expect(s.frontend?.id).toBe('react');
+  });
+
   it('editing settings invalidates an existing preview', () => {
-    let s = wizardReducer(initialWizardState, { type: 'selectStack', stack });
+    let s = wizardReducer(initialWizardState, { type: 'selectStack', frontend: angular, backend: springBoot });
     s = wizardReducer(s, { type: 'showPreview', preview });
     expect(s.step).toBe('preview');
     s = wizardReducer(s, { type: 'updateSettings', settings: { projectName: 'other' } });
@@ -32,10 +41,11 @@ describe('wizardReducer', () => {
   });
 
   it('builds request options from the selected stack and settings', () => {
-    let s = wizardReducer(initialWizardState, { type: 'selectStack', stack });
+    let s = wizardReducer(initialWizardState, { type: 'selectStack', frontend: angular, backend: springBoot });
     s = wizardReducer(s, { type: 'updateSettings', settings: { projectName: 'demo', targetDir: '/tmp' } });
     expect(toRequestOptions(s)).toEqual({
-      stackId: 'angular-spring-boot',
+      frontend: 'angular',
+      backend: 'spring-boot',
       projectName: 'demo',
       targetDir: '/tmp',
       buildTool: 'maven',

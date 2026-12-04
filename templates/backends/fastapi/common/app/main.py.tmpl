@@ -1,0 +1,17 @@
+"""Application factory. Run locally with:
+
+    .venv/bin/python -m uvicorn app.main:app --reload --port 8080
+"""
+
+from fastapi import FastAPI
+
+from app.routers import health
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="{{projectName}}")
+    app.include_router(health.router)
+    return app
+
+
+app = create_app()

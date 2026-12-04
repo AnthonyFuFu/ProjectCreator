@@ -9,20 +9,29 @@ export interface StackOption {
   description?: string;
 }
 
-export interface StackDefinition {
+export interface FrontendOption {
   id: string;
   label: string;
   description: string;
-  frontend: StackOption;
-  backend: StackOption;
+}
+
+/** Build tools and databases depend on the backend (e.g. only Spring Boot has Maven/Gradle). */
+export interface BackendOption {
+  id: string;
+  label: string;
+  description: string;
   buildTools: StackOption[];
   databases: StackOption[];
-  templateRoot: string;
-  skills: string[];
+}
+
+export interface Catalog {
+  frontends: FrontendOption[];
+  backends: BackendOption[];
 }
 
 export interface GenerateRequestOptions {
-  stackId: string;
+  frontend: string;
+  backend: string;
   projectName: string;
   targetDir: string;
   buildTool: string;

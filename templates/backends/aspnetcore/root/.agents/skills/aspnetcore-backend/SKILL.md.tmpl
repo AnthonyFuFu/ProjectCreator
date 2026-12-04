@@ -1,0 +1,54 @@
+---
+name: aspnetcore-backend
+description: 在本專案中新增或修改 ASP.NET Core 後端功能時使用（新 API 端點、Controller、服務註冊、設定）。
+---
+
+# ASP.NET Core 後端開發
+
+## 用途
+
+指導在 `backend/` 下以 ASP.NET Core 慣例（Controller + 內建 DI、`{{pascalName}}.Api` 命名空間）
+新增或修改 API，確保與 `docs/architecture.md` 的契約一致且有測試。
+
+## 使用時機
+
+- 新增或修改 REST API 端點。
+- 新增商業邏輯服務或設定。
+- 調整 NuGet 套件或專案設定（`*.csproj`）。
+
+## 操作步驟
+
+1. 先依 `.agents/skills/api-contracts/SKILL.md` 在 `docs/architecture.md` 定義或更新契約。
+2. 在 `src/{{pascalName}}.Api/Controllers/` 新增 `[ApiController]`，路由以 `api/` 開頭
+   （例如 `[Route("api/orders")]`）；請求／回應使用 `record` 型別。
+3. 商業邏輯放在 `Services/`，以介面定義並在 `Program.cs` 註冊（`builder.Services.AddScoped<IOrderService, OrderService>()`），
+   Controller 透過建構子注入。
+4. 在 `tests/{{pascalName}}.Api.Tests/` 新增測試：以 `WebApplicationFactory<Program>` 呼叫端點驗證
+   狀態碼與回應格式（參考 `HealthEndpointTests.cs`），服務另以單元測試涵蓋。
+5. 於 `backend/` 執行 `dotnet test`，確認編譯（含 nullable 警告）與測試皆通過。
+
+## 架構規範
+
+- 啟用 nullable reference types；不要以 `!` 壓制警告，除非能說明為何不會是 null。
+- 設定以 `IConfiguration` / Options pattern 讀取，機密值來自環境變數或 user-secrets。
+- 錯誤回應使用 `ProblemDetails`（`Results.Problem` / `Problem()`），不回傳例外堆疊。
+
+## 安全要求
+
+- 不在程式碼或 `appsettings*.json` 寫入真實密碼、Token；本機開發可用 `dotnet user-secrets`。
+- 不要把使用者輸入直接拼接成 SQL；使用 EF Core LINQ 或參數化查詢（`FromSql` 插值會自動參數化）。
+- 新增會修改資料的端點前，確認是否需要驗證與授權（`[Authorize]`）。
+
+## 完成後檢查
+
+- [ ] `dotnet test` 已實際執行並通過。
+- [ ] 新增／修改的端點皆有測試，並已更新 `docs/architecture.md` 的 API 契約表。
+- [ ] 沒有機密資訊寫入版本控制。
+
+## 相關參考文件
+
+- `docs/architecture.md`
+- `.agents/skills/api-contracts/SKILL.md`
+- `.agents/skills/database-migrations/SKILL.md`
+- `.agents/skills/testing-validation/SKILL.md`
+- ASP.NET Core 官方文件：{{backendDocsUrl}}

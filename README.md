@@ -13,24 +13,34 @@
 
 | 維度 | 選項 |
 |---|---|
-| 前端 | Angular 22（Vitest + jsdom 單元測試） |
-| 後端 | Java 21 + Spring Boot 3.5 |
-| 建置工具 | Maven（Maven Wrapper）或 Gradle（Gradle Wrapper） |
-| 資料庫 | 不使用，或 PostgreSQL（JPA + Flyway，連線資訊走環境變數） |
+| 前端 | Angular 22、React 19（Vite 8）或 Vue 3.5（Vite 8），皆附 Vitest + jsdom 單元測試 |
+| 後端 | 見下表，前端與後端可自由搭配（3 × 5 = 15 種組合） |
+| 資料庫 | 不使用，或 PostgreSQL（連線資訊一律走環境變數） |
 
-技術組合由 `server/src/stacks/registry.ts` 驅動，新增組合只需加一筆定義與對應的
-`templates/<id>/` 範本，不需修改 UI。
+| 後端 | 建置工具 | 測試 | PostgreSQL 選項 |
+|---|---|---|---|
+| Java 21 + Spring Boot 3.5 | Maven 或 Gradle（Wrapper） | JUnit 5 | JPA + Flyway |
+| Node.js + NestJS 12（TypeScript、ESM） | npm | Vitest + supertest | TypeORM |
+| Node.js + Express 5（TypeScript、ESM） | npm | Vitest + supertest | node-postgres + node-pg-migrate |
+| Python 3.11+ + FastAPI | pip + venv | pytest + TestClient | SQLAlchemy 2 + Alembic |
+| C# + ASP.NET Core（.NET 10 LTS） | dotnet CLI | xUnit v3 + WebApplicationFactory | EF Core + Npgsql |
+
+所有後端都監聽 8080 並提供 `GET /api/health`，因此任何前端的 `/api` 代理設定都通用。
+可選項目由 `server/src/stacks/frontends.ts`、`server/src/stacks/backends.ts` 定義
+（`GET /api/catalog`），範本分層組合（共用文件＋前端層＋後端層），新增框架不需修改 UI。
 
 ## 環境需求
 
 | 用途 | 需求 |
 |---|---|
 | 執行 ProjectCreator 本身 | Node.js ≥ 20.19（npm 隨附） |
-| 對產生的專案執行「驗證」— 後端 | JDK 21（Maven／Gradle 由 wrapper 自動下載，首次需網路） |
-| 對產生的專案執行「驗證」— 前端 | Node.js ≥ 22.22.3 或 ≥ 24.15.0（Angular CLI 22 的要求） |
+| 對產生的專案執行「驗證」— 後端 | Spring Boot：JDK 21（Maven／Gradle 由 wrapper 自動下載）；NestJS／Express：Node.js ≥ 20；FastAPI：Python ≥ 3.11；ASP.NET Core：.NET SDK 10。首次驗證都需要網路下載相依套件 |
+| 對產生的專案執行「驗證」— 前端 | Angular：Node.js ≥ 22.22.3 或 ≥ 24.15.0（Angular CLI 22 的要求）；React／Vue：Node.js ≥ 22.12（Vitest 5 的要求） |
 | 生成時的 `git init`（可選） | git；未安裝時該步驟會被標記為略過，不影響生成 |
 
-> 驗證指令由生成服務以子行程執行，會沿用啟動 server 時的環境變數。若預設 Java 不是 21，
+> 驗證指令由生成服務以子行程執行，會沿用啟動 server 時的環境變數與 PATH。
+> FastAPI 的虛擬環境預設使用 PATH 上最新的 `python3.x`；可用 `PROJECT_CREATOR_PYTHON`
+> 指定其他直譯器（例如 `PROJECT_CREATOR_PYTHON=/opt/homebrew/bin/python3.12`）。若預設 Java 不是 21，
 > 請以 `JAVA_HOME` 指向 JDK 21 後再啟動 server：
 > - macOS/Linux：`JAVA_HOME=$(/usr/libexec/java_home -v 21) npm run dev:server`
 > - Windows PowerShell：`$env:JAVA_HOME = "C:\Path\To\jdk-21"; npm run dev:server`
@@ -64,6 +74,7 @@ npm run dev:web
 | `PORT` | `4000` | 生成服務的連接埠 |
 | `HOST` | `127.0.0.1` | 生成服務綁定的位址（**不建議**改成對外位址，見下方安全說明） |
 | `PROJECT_CREATOR_API` | `http://127.0.0.1:4000` | `web/` 開發伺服器代理 `/api` 的目標 |
+| `PROJECT_CREATOR_PYTHON` | PATH 上最新的 `python3.x` | 驗證 FastAPI 後端時用來建立 `.venv` 的 Python（需 ≥ 3.11） |
 
 ## 測試與建置
 
@@ -98,13 +109,17 @@ web/         網頁介面（React + TypeScript + Vite）
   src/api/     API 呼叫與 SSE 訂閱（含輪詢備援）
   src/pages/   精靈各步驟頁面
   src/state/   精靈狀態（reducer）與生成狀態訂閱
-templates/   各技術組合的專案範本（.tmpl 檔會做 {{變數}} 代換，其餘原樣複製）
+templates/   專案範本（.tmpl 檔會做 {{變數}} 代換，其餘原樣複製）
+  shared/            與框架無關的共用文件、Skills、驗證腳本 → 專案根目錄
+  frontends/<id>/    app/ → frontend/；root/ → 專案根目錄（該框架的 Skill）
+  backends/<id>/     common/、<buildTool>/、db-<database>/ → backend/；root/ → 專案根目錄
+                     （該後端的 Skills 與 scripts/verify/backend.*）；fragments/ → 共用文件中的後端段落
 docs/        ProjectCreator 本身的需求、架構與進度文件
 ```
 
 ## 已知限制
 
-- 第一版只有 Angular + Spring Boot 一種前後端組合。
+- ASP.NET Core 範本目前尚未在本機以 .NET SDK 實際建置驗證（其餘 4 種後端皆已透過 ProjectCreator 實際產生並通過建置／測試）。
 - 生成記錄存在記憶體中（日誌另存檔案）；server 重新啟動後，舊的生成無法再從 UI 開啟或下載 ZIP。
 - 「驗證」會在產生的專案中執行 `npm install` 與 Maven/Gradle 建置，首次需要網路下載相依套件，
   可能需要數分鐘；本機工具版本不符（例如 Node 或 JDK 太舊）時會如實顯示為失敗並附上輸出。

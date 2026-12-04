@@ -1,22 +1,23 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildGenerationPlan, toFileTreeEntries } from '../src/core/fileTree';
-import { getStack } from '../src/stacks/registry';
+import { resolveSelection } from '../src/stacks/registry';
 import { GenerateRequestOptions } from '../src/types';
 
 const templatesDir = path.join(__dirname, '..', '..', 'templates');
-const stack = getStack('angular-spring-boot')!;
+const selection = resolveSelection({ frontend: 'angular', backend: 'spring-boot' })!;
 
 function plan(overrides: Partial<GenerateRequestOptions> = {}) {
   const options: GenerateRequestOptions = {
-    stackId: 'angular-spring-boot',
+    frontend: 'angular',
+    backend: 'spring-boot',
     projectName: 'demo-app',
     targetDir: 'C:/wherever',
     buildTool: 'maven',
     database: 'none',
     ...overrides,
   };
-  return buildGenerationPlan(stack, options, templatesDir);
+  return buildGenerationPlan(selection, options, templatesDir);
 }
 
 describe('buildGenerationPlan', () => {

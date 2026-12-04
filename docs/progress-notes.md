@@ -59,12 +59,46 @@
       registry 的機器上自動改走公司 registry。已用 `npm ci` 驗證可乾淨安裝。
 - [x] Server 測試增加到 **82 個全數通過**（新增 ZIP、本機存取限制、符號連結測試）。
 
+- [x] **新增 React 與 Vue 前端選項**（2026-12-04）：
+  - 範本改為分層結構：`templates/shared/`（共用文件）、`templates/frontends/<angular|react|vue>/`、
+    `templates/backends/spring-boot/`；共用文件改以 `{{frontendXxx}}` 變數描述前端
+    （說明定義於 `server/src/stacks/frontends.ts`）。
+  - 註冊表新增 `react-spring-boot`（React 19 + Vite 8 + Vitest + Testing Library）與
+    `vue-spring-boot`（Vue 3.5 + Vite 8 + Vitest + Vue Test Utils），各附專屬 Skill
+    （`react-frontend`、`vue-frontend`）。
+  - 新增 `server/test/stacks.test.ts`：對每個組合 × 建置工具 × 資料庫檢查範本無殘留變數、
+    Skills 與註冊表一致、不混入其他框架的檔案或說明。Server 測試共 **111 個全數通過**。
+  - 透過 API 實際產生並驗證：React + Maven、React + Gradle + PostgreSQL、Vue + Maven、
+    Vue + Gradle + PostgreSQL 皆為 **verified**（後端測試、`npm install`、`npm test` 全部成功）；
+    另在產生的專案中執行 `npm run build`（含 `tsc`／`vue-tsc` 型別檢查）亦通過。
+
+- [x] **新增 NestJS、Express、FastAPI、ASP.NET Core 後端，前後端改為分開選擇**（2026-12-04）：
+  - API：`GET /api/stacks` 改為 `GET /api/catalog`（前端清單＋後端清單）；生成請求改為
+    `frontend` + `backend` 欄位；建置工具依後端提供（Spring Boot：Maven/Gradle；NestJS／Express：
+    npm；FastAPI：pip + venv；ASP.NET Core：dotnet）。
+  - 範本：`templates/backends/<id>/` 含 `common/`、`<buildTool>/`、`db-<database>/`、`root/`
+    （後端 Skills 與 `scripts/verify/backend.sh|ps1`）、`fragments/`（共用文件中的後端段落）。
+    共用文件、`.env.example`、驗證腳本不再寫死 Spring Boot。
+  - 驗證指令：NestJS／Express 為 `npm install` → `npm run build` → `npm test`；FastAPI 為
+    建立 `.venv` → `pip install` → `pytest`（Python 可用 `PROJECT_CREATOR_PYTHON` 指定）；
+    ASP.NET Core 為 `dotnet test`。白名單新增 `dotnet` 與 `python*`。
+  - NestJS 12 套件改為 ESM 發佈，範本依官方 starter 改為 ESM + Vitest（Jest 的 CommonJS 模式無法載入）。
+  - 測試：`server/test/catalog.test.ts` 檢查全部 15 種前後端組合 × 建置工具 × 資料庫；
+    Server 測試共 **202 個**、Web 測試 **35 個**全數通過。
+  - 透過 API 實際產生並驗證（皆為 verified）：React + NestJS、Vue + NestJS + PostgreSQL、
+    React + Express + PostgreSQL、Vue + FastAPI、React + FastAPI + PostgreSQL、
+    Vue + Spring Boot（Gradle）+ PostgreSQL（重構後回歸）；Angular + Express 的後端通過，
+    前端仍受本機 Node 24.14 限制。另實際啟動 NestJS、Express、FastAPI 後端並確認
+    `GET /api/health` 回傳 `{"status":"UP"}`。
+
 ## 尚未完成（下一步）
 
-1. 尚未在真實瀏覽器中手動走過整個 UI 流程（已有元件／流程測試與 dev server + 代理 + SSE 的
+1. **ASP.NET Core 範本尚未實際建置驗證**：本機沒有 .NET SDK，範本只通過了結構與變數檢查；
+   需在有 .NET 10 SDK 的環境透過 ProjectCreator 產生後執行驗證（`dotnet test`）。
+2. 尚未在真實瀏覽器中手動走過整個 UI 流程（已有元件／流程測試與 dev server + 代理 + SSE 的
    API 層級冒煙測試）。
-2. 可考慮的改進：驗證前先檢查本機 Node／JDK 版本並提早提示；生成紀錄持久化以便重啟後仍可下載。
-3. 清理暫存資源（見下方，位於先前的 Windows 開發機）。
+3. 可考慮的改進：驗證前先檢查本機 Node／JDK 版本並提早提示；生成紀錄持久化以便重啟後仍可下載。
+4. 清理暫存資源（見下方，位於先前的 Windows 開發機）。
 
 ## 暫存資源（不在版本控制內，位於先前的 Windows 開發機）
 
