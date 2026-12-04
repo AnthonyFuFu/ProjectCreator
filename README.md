@@ -31,8 +31,9 @@
 | 生成時的 `git init`（可選） | git；未安裝時該步驟會被標記為略過，不影響生成 |
 
 > 驗證指令由生成服務以子行程執行，會沿用啟動 server 時的環境變數。若預設 Java 不是 21，
-> 請以 `JAVA_HOME` 指向 JDK 21 後再啟動 server，例如：
-> `JAVA_HOME=$(/usr/libexec/java_home -v 21) npm run dev:server`
+> 請以 `JAVA_HOME` 指向 JDK 21 後再啟動 server：
+> - macOS/Linux：`JAVA_HOME=$(/usr/libexec/java_home -v 21) npm run dev:server`
+> - Windows PowerShell：`$env:JAVA_HOME = "C:\Path\To\jdk-21"; npm run dev:server`
 
 ## 安裝與啟動
 
