@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Installs the community Agent Skills selected in ProjectCreator into .agents/skills/.
+#
+# Read docs/community-skills.md first: Agent Skills are instructions an AI
+# agent will follow, so review each one (the links point at the exact pinned
+# commits) before installing. Nothing is executed from the downloaded skills.
+#
+# Usage: scripts/skills/install-community-skills.sh [--force]
+#   --force  replace skills that already exist in .agents/skills/
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+DEST="${ROOT}/.agents/skills"
+FORCE=0
+if [ "${1:-}" = "--force" ]; then FORCE=1; fi
+
+command -v git >/dev/null 2>&1 || { echo "需要 git，請先安裝後再執行。" >&2; exit 1; }
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+
+# Fetches one commit (without file contents) once per repository; the files
+# of a skill folder are downloaded only when that folder is checked out.
+repo_dir() {
+  local url="$1" commit="$2" dir="${WORK}/$2"
+  if [ ! -d "${dir}" ]; then
+    git init -q "${dir}"
+    git -C "${dir}" remote add origin "${url}"
+    git -C "${dir}" fetch -q --depth 1 --filter=blob:none origin "${commit}"
+  fi
+  printf '%s' "${dir}"
+}
+
+install_skill() {
+  local name="$1" url="$2" commit="$3" path="$4" target="${DEST}/$1" dir
+  if [ -e "${target}" ] && [ "${FORCE}" -eq 0 ]; then
+    echo "略過 ${name}（.agents/skills/${name} 已存在；加上 --force 可覆寫）"
+    return
+  fi
+  dir="$(repo_dir "${url}" "${commit}")"
+  git -C "${dir}" -c advice.detachedHead=false checkout -q "${commit}" -- "${path}"
+  if [ ! -f "${dir}/${path}/SKILL.md" ]; then
+    echo "錯誤：${url}@${commit} 中找不到 ${path}/SKILL.md" >&2
+    exit 1
+  fi
+  rm -rf "${target}"
+  mkdir -p "${DEST}"
+  cp -R "${dir}/${path}" "${target}"
+  echo "已安裝 ${name}  ←  ${url} @ ${commit:0:12}"
+}
+
+{{communitySkillsShCalls}}
+
+echo "完成。已安裝的 Skills 位於 .agents/skills/，來源與注意事項見 docs/community-skills.md。"

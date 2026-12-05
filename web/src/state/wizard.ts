@@ -1,4 +1,10 @@
-import type { BackendOption, FrontendOption, GenerateRequestOptions, PreviewResult } from '../api/types';
+import type {
+  BackendOption,
+  CommunitySkillOption,
+  FrontendOption,
+  GenerateRequestOptions,
+  PreviewResult,
+} from '../api/types';
 
 /**
  * Wizard flow (mirrors the state machine in docs/architecture.md §4):
@@ -18,19 +24,28 @@ export interface ProjectSettings {
   backendPort: number;
   /** Selected backend package ids (e.g. Spring Boot starters). */
   packages: string[];
+  /** Selected community Agent Skills (installed later by a generated script). */
+  communitySkills: string[];
 }
 
 export interface WizardState {
   step: WizardStep;
   frontend?: FrontendOption;
   backend?: BackendOption;
+  /** Community Agent Skills offered by the catalog. */
+  communitySkillOptions: CommunitySkillOption[];
   settings: ProjectSettings;
   preview?: PreviewResult;
   generationId?: string;
 }
 
 export type WizardAction =
-  | { type: 'selectStack'; frontend: FrontendOption; backend: BackendOption }
+  | {
+      type: 'selectStack';
+      frontend: FrontendOption;
+      backend: BackendOption;
+      communitySkills?: CommunitySkillOption[];
+    }
   | { type: 'updateSettings'; settings: Partial<ProjectSettings> }
   | { type: 'showPreview'; preview: PreviewResult }
   | { type: 'startedGeneration'; id: string }
@@ -39,7 +54,8 @@ export type WizardAction =
 
 export const initialWizardState: WizardState = {
   step: 'stack',
-  settings: { projectName: '', targetDir: '', buildTool: '', database: '', frontendPort: 0, backendPort: 0, packages: [] },
+  communitySkillOptions: [],
+  settings: { projectName: '', targetDir: '', buildTool: '', database: '', frontendPort: 0, backendPort: 0, packages: [], communitySkills: [] },
 };
 
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
@@ -54,6 +70,7 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         ...state,
         frontend,
         backend,
+        communitySkillOptions: action.communitySkills ?? state.communitySkillOptions,
         step: 'settings',
         preview: undefined,
         settings: {
@@ -137,6 +154,22 @@ export function validatePackages(backend: BackendOption, database: string, packa
     return `${needing.map((p) => p.label).join('、')} 需要資料庫：請選擇資料庫${provider ? `或勾選 ${provider.label}` : ''}。`;
   }
   return undefined;
+}
+
+/** Skills installed in addition because a selected skill links to them. */
+export function communitySkillDependencies(options: CommunitySkillOption[], selected: string[]): string[] {
+  const byId = new Map(options.map((o) => [o.id, o]));
+  const extra = new Set<string>();
+  const visit = (id: string) => {
+    for (const dep of byId.get(id)?.dependsOn ?? []) {
+      if (!selected.includes(dep) && !extra.has(dep)) {
+        extra.add(dep);
+        visit(dep);
+      }
+    }
+  };
+  selected.forEach(visit);
+  return options.filter((o) => extra.has(o.id)).map((o) => o.id);
 }
 
 export function validateTargetDir(dir: string): string | undefined {

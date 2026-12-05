@@ -1,0 +1,28 @@
+# 社群 Agent Skills
+
+產生專案時選用了下列第三方 Agent Skills。ProjectCreator **沒有**自動下載它們；請先閱讀本文件，
+確認內容後再執行安裝腳本，把它們放進 `.agents/skills/`。
+
+> Agent Skills 是 AI Agent 會照著執行的指令。安裝前請點開下方連結（指向固定的 commit）檢視
+> `SKILL.md` 與附帶的腳本；只安裝你理解並信任的內容。
+
+## 安裝
+
+```bash
+scripts/skills/install-community-skills.sh          # macOS／Linux
+pwsh scripts/skills/install-community-skills.ps1    # Windows（PowerShell）
+```
+
+- 需要 git 與網路；每個 Skill 只會下載它自己的資料夾，版本固定在下方列出的 commit。
+- 已存在的 Skill 會略過；要重新安裝請加上 `--force`（PowerShell：`-Force`）。
+- 安裝後 `.agents/skills/` 中會多出這些資料夾，建議與專案一起提交，讓團隊與 Agent 使用相同版本。
+- 要更新版本時，請先檢視新版本內容，再修改安裝腳本中的 commit。
+
+## 選用的 Skills
+
+{{communitySkillsDoc}}
+
+## 授權
+
+以上 Skills 皆以 MIT 授權釋出，著作權屬於各自作者；安裝後請保留其資料夾中的授權與說明。
+本專案僅記錄來源與固定版本，未修改其內容。

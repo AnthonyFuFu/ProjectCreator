@@ -1,0 +1,60 @@
+# Installs the community Agent Skills selected in ProjectCreator into .agents/skills/.
+#
+# Read docs/community-skills.md first: Agent Skills are instructions an AI
+# agent will follow, so review each one (the links point at the exact pinned
+# commits) before installing. Nothing is executed from the downloaded skills.
+#
+# Usage: pwsh scripts/skills/install-community-skills.ps1 [-Force]
+param([switch]$Force)
+$ErrorActionPreference = 'Stop'
+
+$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$Dest = Join-Path $Root '.agents\skills'
+
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Error '需要 git，請先安裝後再執行。'
+}
+
+$Work = Join-Path ([System.IO.Path]::GetTempPath()) ("community-skills-" + [System.Guid]::NewGuid())
+New-Item -ItemType Directory -Path $Work | Out-Null
+
+function Invoke-Git {
+    git @args
+    if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') 失敗（exit $LASTEXITCODE）" }
+}
+
+function Get-RepoDir([string]$Url, [string]$Commit) {
+    $dir = Join-Path $Work $Commit
+    if (-not (Test-Path $dir)) {
+        Invoke-Git init -q $dir
+        Invoke-Git -C $dir remote add origin $Url
+        Invoke-Git -C $dir fetch -q --depth 1 --filter=blob:none origin $Commit
+    }
+    return $dir
+}
+
+function Install-Skill([string]$Name, [string]$Url, [string]$Commit, [string]$SkillPath) {
+    $target = Join-Path $Dest $Name
+    if ((Test-Path $target) -and -not $Force) {
+        Write-Host "略過 ${Name}（.agents/skills/${Name} 已存在；加上 -Force 可覆寫）"
+        return
+    }
+    $dir = Get-RepoDir $Url $Commit
+    Invoke-Git -C $dir -c advice.detachedHead=false checkout -q $Commit -- $SkillPath
+    $source = Join-Path $dir $SkillPath
+    if (-not (Test-Path (Join-Path $source 'SKILL.md'))) {
+        throw "${Url}@${Commit} 中找不到 ${SkillPath}/SKILL.md"
+    }
+    if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+    New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+    Copy-Item -Recurse $source $target
+    Write-Host "已安裝 ${Name}  <-  ${Url} @ $($Commit.Substring(0, 12))"
+}
+
+try {
+{{communitySkillsPsCalls}}
+    Write-Host '完成。已安裝的 Skills 位於 .agents/skills/，來源與注意事項見 docs/community-skills.md。'
+}
+finally {
+    Remove-Item -Recurse -Force $Work -ErrorAction SilentlyContinue
+}

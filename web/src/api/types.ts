@@ -46,9 +46,31 @@ export interface BackendOption {
   packages: PackageOption[];
 }
 
+/**
+ * An optional third-party Agent Skill. The generated project gets an install
+ * script for the selected ones; ProjectCreator never downloads them itself.
+ */
+export interface CommunitySkillOption {
+  id: string;
+  label: string;
+  description: string;
+  /** Heading the UI groups the skill under. */
+  group: string;
+  /** GitHub "owner/name" of the source repository. */
+  repo: string;
+  license: string;
+  /** Tools the skill's own scripts need (shown in the UI and docs). */
+  requirements?: string;
+  /** Costs or external services to be aware of. */
+  warning?: string;
+  /** Skills it links to; installed together with it. */
+  dependsOn?: string[];
+}
+
 export interface Catalog {
   frontends: FrontendOption[];
   backends: BackendOption[];
+  communitySkills: CommunitySkillOption[];
 }
 
 export interface GenerateRequestOptions {
@@ -67,6 +89,8 @@ export interface GenerateRequestOptions {
   backendPort?: number;
   /** Selected backend package ids; omitted → the backend's default selection. */
   packages?: string[];
+  /** Selected community Agent Skills (ids from the catalog); omitted → none. */
+  communitySkills?: string[];
 }
 
 export interface FileTreeEntry {

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 import { Selection, resolvePorts, resolveSelection } from '../stacks/registry';
 import { assertValidPackages } from '../stacks/packages';
+import { assertValidCommunitySkills, resolveCommunitySkills } from '../stacks/communitySkills';
 import { ValidationError, assertValidPortPair, assertValidProjectName } from './validation';
 import { resolveSafeOutputPath, assertWithinRoot } from './pathSafety';
 import { buildGenerationPlan, toFileTreeEntries } from './fileTree';
@@ -42,6 +43,7 @@ function validateOptions(options: GenerateRequestOptions): Selection {
   const ports = resolvePorts(selection, options);
   assertValidPortPair(ports.frontendPort, ports.backendPort);
   assertValidPackages(selection, options);
+  assertValidCommunitySkills(options.communitySkills);
   return selection;
 }
 
@@ -70,6 +72,12 @@ export function previewGeneration(options: GenerateRequestOptions): PreviewResul
   warnings.push(
     `前後端串接：前端開發伺服器 http://localhost:${ports.frontendPort} 會把 /api/* 代理到後端 http://localhost:${ports.backendPort}，前端程式一律呼叫相對路徑 /api/…。`
   );
+  const community = resolveCommunitySkills(options.communitySkills);
+  if (community.length) {
+    warnings.push(
+      `已選 ${community.length} 個社群 Agent Skills（含相依）：ProjectCreator 不會自動下載。產生後請先閱讀 docs/community-skills.md，再執行 scripts/skills/install-community-skills.sh（Windows：.ps1）安裝到 .agents/skills/。`
+    );
+  }
   if (options.buildTool === 'gradle') {
     warnings.push('Gradle 選項內含 Gradle Wrapper，首次建置仍需要網路下載 Gradle 發行版快取。');
   }
@@ -147,6 +155,7 @@ async function runGenerationSteps(
     // Wrapper scripts must stay executable on POSIX hosts.
     makeExecutableIfPresent(state.outputPath, 'backend/mvnw');
     makeExecutableIfPresent(state.outputPath, 'backend/gradlew');
+    makeExecutableIfPresent(state.outputPath, 'scripts/skills/install-community-skills.sh');
 
     generationStore.update(state.id, (s) => {
       s.steps[1] = {

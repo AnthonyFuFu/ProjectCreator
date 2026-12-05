@@ -44,7 +44,9 @@ export function App() {
           <StackSelect
             selectedFrontendId={wizard.frontend?.id}
             selectedBackendId={wizard.backend?.id}
-            onSelect={(frontend, backend) => dispatch({ type: 'selectStack', frontend, backend })}
+            onSelect={(frontend, backend, communitySkills) =>
+              dispatch({ type: 'selectStack', frontend, backend, communitySkills })
+            }
           />
         )}
 
@@ -52,6 +54,7 @@ export function App() {
           <ProjectSettings
             frontend={wizard.frontend}
             backend={wizard.backend}
+            communitySkills={wizard.communitySkillOptions}
             settings={wizard.settings}
             onChange={(settings) => dispatch({ type: 'updateSettings', settings })}
             onBack={() => dispatch({ type: 'goTo', step: 'stack' })}

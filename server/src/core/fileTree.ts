@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GenerateRequestOptions, FileTreeEntry } from '../types';
 import { Selection, resolvePackages, resolvePorts, skillsFor, stackLabel } from '../stacks/registry';
+import { resolveCommunitySkills } from '../stacks/communitySkills';
 import { TemplateContext, renderTemplate } from './templateEngine';
 import { deriveGroupId, toJavaPackagePath, toPascalCase } from './validation';
 
@@ -54,6 +55,41 @@ function loadFragments(dir: string, database: string, base: TemplateContext): Te
   return result;
 }
 
+/** Shell-safe single-quoted literal (values are catalog constants, but stay strict). */
+const shQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+const psQuote = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
+function communitySkillsContext(skills: ReturnType<typeof resolveCommunitySkills>): TemplateContext {
+  const doc = skills
+    .map((s) => {
+      const lines = [
+        `### ${s.label}`,
+        '',
+        s.description,
+        '',
+        `- 來源：[${s.repo}](https://github.com/${s.repo}/tree/${s.commit}/${s.path})（固定於 commit \`${s.commit.slice(0, 12)}\`，授權 ${s.license}）`,
+      ];
+      if (s.dependsOn?.length) lines.push(`- 會一併安裝它引用的：${s.dependsOn.map((d) => `\`${d}\``).join('、')}`);
+      if (s.requirements) lines.push(`- 需要：${s.requirements}`);
+      if (s.warning) lines.push(`- ⚠️ 注意：${s.warning}`);
+      return lines.join('\n');
+    })
+    .join('\n\n');
+  return {
+    communitySkillsJson: JSON.stringify(skills.map((s) => s.id)),
+    communitySkillsShCalls: skills
+      .map((s) => `install_skill ${[s.id, s.gitUrl, s.commit, s.path].map(shQuote).join(' ')}`)
+      .join('\n'),
+    communitySkillsPsCalls: skills
+      .map((s) => `Install-Skill -Name ${psQuote(s.id)} -Url ${psQuote(s.gitUrl)} -Commit ${psQuote(s.commit)} -SkillPath ${psQuote(s.path)}`)
+      .join('\n'),
+    communitySkillsDoc: doc,
+    communitySkillsAgentsNote: skills.length
+      ? '\n4. 本專案另外選用了社群 Agent Skills（見 `docs/community-skills.md`）；若 `.agents/skills/` 中還沒有它們，\n   請提醒使用者先檢視並執行 `scripts/skills/install-community-skills.sh`，不要自行下載安裝。'
+      : '',
+  };
+}
+
 export function buildTemplateContext(
   selection: Selection,
   options: GenerateRequestOptions,
@@ -64,6 +100,7 @@ export function buildTemplateContext(
   const pascalName = toPascalCase(options.projectName);
   const ports = resolvePorts(selection, options);
   const packages = resolvePackages(selection, options);
+  const community = resolveCommunitySkills(options.communitySkills);
 
   const base: TemplateContext = {
     projectName: options.projectName,
@@ -76,6 +113,7 @@ export function buildTemplateContext(
     usePostgresFlag: String(options.database === 'postgresql'),
     packagesCsv: packages.join(','),
     packagesJson: JSON.stringify(packages),
+    ...communitySkillsContext(community),
     stackId: `${frontend.id}-${backend.id}`,
     stackLabel: stackLabel(selection),
     skillsList: skillsFor(selection)
@@ -179,6 +217,10 @@ export function buildGenerationPlan(
     { abs: path.join(backendRoot, options.buildTool), destPrefix: 'backend' },
     { abs: path.join(backendRoot, `db-${options.database}`), destPrefix: 'backend' },
     ...resolvePackages(selection, options).map((p) => ({ abs: path.join(backendRoot, `pkg-${p}`), destPrefix: 'backend' })),
+    // Install script + docs, only when community skills were selected.
+    ...(resolveCommunitySkills(options.communitySkills).length
+      ? [{ abs: path.join(templatesDir, 'addons', 'community-skills'), destPrefix: '' }]
+      : []),
   ];
 
   const fileOps: PlanFileOp[] = [];

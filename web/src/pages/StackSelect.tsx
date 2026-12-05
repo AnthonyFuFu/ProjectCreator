@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { BackendOption, Catalog, FrontendOption } from '../api/types';
+import type { BackendOption, Catalog, CommunitySkillOption, FrontendOption } from '../api/types';
 import { ErrorMessage } from '../components/ErrorMessage';
 
 interface Props {
   selectedFrontendId?: string;
   selectedBackendId?: string;
-  onSelect: (frontend: FrontendOption, backend: BackendOption) => void;
+  onSelect: (frontend: FrontendOption, backend: BackendOption, communitySkills: CommunitySkillOption[]) => void;
 }
 
 interface OptionGroupProps<T extends { id: string; label: string; description: string }> {
@@ -106,7 +106,7 @@ export function StackSelect({ selectedFrontendId, selectedBackendId, onSelect }:
         <button
           type="button"
           disabled={!frontend || !backend}
-          onClick={() => frontend && backend && onSelect(frontend, backend)}
+          onClick={() => frontend && backend && onSelect(frontend, backend, catalog?.communitySkills ?? [])}
         >
           下一步：專案設定
         </button>

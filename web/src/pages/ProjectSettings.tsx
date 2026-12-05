@@ -1,8 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
-import type { BackendOption, FrontendOption, PackageOption, PreviewResult } from '../api/types';
+import type {
+  BackendOption,
+  CommunitySkillOption,
+  FrontendOption,
+  PreviewResult,
+} from '../api/types';
 import { ErrorMessage } from '../components/ErrorMessage';
 import {
+  communitySkillDependencies,
   validatePackages,
   validatePorts,
   validateProjectName,
@@ -13,6 +19,7 @@ import {
 interface Props {
   frontend: FrontendOption;
   backend: BackendOption;
+  communitySkills: CommunitySkillOption[];
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   onBack: () => void;
@@ -20,7 +27,7 @@ interface Props {
 }
 
 /** Step 2 — project name, target folder, build tool, database, packages and ports. */
-export function ProjectSettings({ frontend, backend, settings, onChange, onBack, onPreview }: Props) {
+export function ProjectSettings({ frontend, backend, communitySkills, settings, onChange, onBack, onPreview }: Props) {
   const [touched, setTouched] = useState({ projectName: false, targetDir: false });
   const [targetCheck, setTargetCheck] = useState<{ ok: boolean; message: string }>();
   const [submitError, setSubmitError] = useState<string>();
@@ -227,6 +234,14 @@ export function ProjectSettings({ frontend, backend, settings, onChange, onBack,
           )}
         </fieldset>
 
+        {communitySkills.length > 0 && (
+          <CommunitySkillsField
+            options={communitySkills}
+            selected={settings.communitySkills}
+            onChange={(ids) => update({ communitySkills: ids })}
+          />
+        )}
+
         <ErrorMessage message={submitError} />
         <div className="actions">
           <button type="button" className="secondary" onClick={onBack}>
@@ -280,9 +295,59 @@ function PortField({ id, label, value, defaultPort, error, onChange }: PortField
   );
 }
 
-/** Groups packages by their `group`, keeping catalog order. */
-function groupBy(packages: PackageOption[]): [string, PackageOption[]][] {
-  const groups = new Map<string, PackageOption[]>();
+/** Groups items by their `group`, keeping catalog order. */
+function groupBy<T extends { group: string }>(packages: T[]): [string, T[]][] {
+  const groups = new Map<string, T[]>();
   for (const p of packages) groups.set(p.group, [...(groups.get(p.group) ?? []), p]);
   return Array.from(groups);
+}
+
+interface CommunitySkillsFieldProps {
+  options: CommunitySkillOption[];
+  selected: string[];
+  onChange: (ids: string[]) => void;
+}
+
+/** Optional third-party Agent Skills; the generated project only gets an install script. */
+function CommunitySkillsField({ options, selected, onChange }: CommunitySkillsFieldProps) {
+  const extra = communitySkillDependencies(options, selected);
+  const toggle = (id: string, on: boolean) =>
+    onChange(on ? [...selected, id] : selected.filter((s) => s !== id));
+  return (
+    <fieldset className="field" aria-describedby="community-skills-help">
+      <legend>社群 Agent Skills（選用）</legend>
+      <small className="muted">
+        第三方提供的 UI／動畫／設計 Skills（皆為 MIT 授權，版本固定）。ProjectCreator 不會自動下載：
+        產生的專案會附 <code>scripts/skills/install-community-skills.sh</code>，請先閱讀
+        <code>docs/community-skills.md</code> 檢視內容後再自行執行安裝。
+      </small>
+      <div className="package-groups">
+        {groupBy(options).map(([group, items]) => (
+          <div key={group} className="package-group">
+            <div className="package-group-title">{group}</div>
+            {items.map((o) => (
+              <label key={o.id} className="inline package">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(o.id)}
+                  onChange={(e) => toggle(o.id, e.target.checked)}
+                />
+                <span>
+                  {o.label}
+                  {extra.includes(o.id) && <span className="badge badge-ok small">將一併安裝</span>}
+                  <span className="muted small">（{o.description}；{o.repo}）</span>
+                  {o.requirements && <span className="small block">需要：{o.requirements}</span>}
+                  {o.warning && <span className="small block warn-text">⚠️ {o.warning}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        ))}
+      </div>
+      <small id="community-skills-help" className="muted">
+        已選 {selected.length} 個
+        {extra.length > 0 && `，另會一併安裝它們引用的 ${extra.join('、')}`}。
+      </small>
+    </fieldset>
+  );
 }

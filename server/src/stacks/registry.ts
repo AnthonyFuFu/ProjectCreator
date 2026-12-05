@@ -1,6 +1,7 @@
 import { BackendOption, Catalog, FrontendOption, GenerateRequestOptions } from '../types';
 import { BackendProfile, getBackendProfile, listBackendProfiles } from './backends';
 import { FrontendProfile, getFrontendProfile, listFrontendProfiles } from './frontends';
+import { listCommunitySkills } from './communitySkills';
 
 /**
  * Catalog of selectable frontends and backends — the single source of truth
@@ -36,7 +37,7 @@ export function getCatalog(): Catalog {
     defaultPort: b.defaultPort,
     packages: b.packages,
   }));
-  return { frontends, backends };
+  return { frontends, backends, communitySkills: listCommunitySkills() };
 }
 
 /** Returns undefined when either id is unknown (callers report the error). */

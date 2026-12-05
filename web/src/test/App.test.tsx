@@ -85,6 +85,7 @@ describe('ProjectCreator wizard', () => {
       frontendPort: 5173,
       backendPort: 3000,
       packages: [],
+      communitySkills: [],
     });
     expect(screen.queryByRole('group', { name: '套件' })).not.toBeInTheDocument();
   });
@@ -111,6 +112,26 @@ describe('ProjectCreator wizard', () => {
     expect(mocks.preview).toHaveBeenCalledWith(
       expect.objectContaining({ database: 'postgresql', packages: ['validation', 'data-jpa', 'lombok'] })
     );
+  });
+
+  it('offers community skills, shows linked skills and warnings, and sends the selection', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: '下一步：專案設定' }));
+    const group = screen.getByRole('group', { name: '社群 Agent Skills（選用）' });
+    expect(group).toHaveTextContent('ProjectCreator 不會自動下載');
+    expect(group).toHaveTextContent('⚠️ 可選用付費服務');
+    expect(group).toHaveTextContent('需要：需要 Node.js、ffmpeg');
+
+    await user.click(screen.getByRole('checkbox', { name: /^animate/ }));
+    expect(screen.getByText('將一併安裝')).toBeInTheDocument();
+    expect(group).toHaveTextContent('另會一併安裝它們引用的 choreograph');
+
+    await user.type(screen.getByLabelText('專案名稱'), 'demo-app');
+    await user.type(screen.getByLabelText('目標資料夾（絕對路徑）'), '/tmp/work');
+    await user.click(screen.getByRole('button', { name: '下一步：預覽' }));
+    await screen.findByRole('heading', { name: '3. 預覽並確認' });
+    expect(mocks.preview).toHaveBeenCalledWith(expect.objectContaining({ communitySkills: ['animate'] }));
   });
 
   it('pre-fills the default ports, sends custom ports and blocks a port clash', async () => {
@@ -176,6 +197,7 @@ describe('ProjectCreator wizard', () => {
       frontendPort: 4200,
       backendPort: 8080,
       packages: ['validation'],
+      communitySkills: [],
     });
     expect(document.querySelector('code.path')).toHaveTextContent('/tmp/work/demo-app');
     expect(screen.getByText('git init -q')).toBeInTheDocument();

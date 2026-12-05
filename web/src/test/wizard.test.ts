@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   initialWizardState,
   toRequestOptions,
+  communitySkillDependencies,
   validatePackages,
   validatePorts,
   validateProjectName,
   validateTargetDir,
   wizardReducer,
 } from '../state/wizard';
-import { angular, nestjs, preview, react, springBoot } from './fixtures';
+import { angular, communitySkills, nestjs, preview, react, springBoot } from './fixtures';
 
 describe('wizardReducer', () => {
   it('selecting a stack moves to settings and defaults build tool / database', () => {
@@ -78,6 +79,7 @@ describe('wizardReducer', () => {
       frontendPort: 4200,
       backendPort: 8080,
       packages: ['validation'],
+      communitySkills: [],
     });
   });
 });
@@ -123,5 +125,21 @@ describe('validatePackages', () => {
     expect(validatePackages(springBoot, 'none', ['data-jpa', 'h2'])).toBeUndefined();
     expect(validatePackages(springBoot, 'postgresql', ['data-jpa'])).toBeUndefined();
     expect(validatePackages(springBoot, 'none', ['lombok'])).toBeUndefined();
+  });
+});
+
+describe('community skills', () => {
+  it('keeps the catalog options and the selection across stack changes', () => {
+    let s = wizardReducer(initialWizardState, { type: 'selectStack', frontend: angular, backend: springBoot, communitySkills });
+    s = wizardReducer(s, { type: 'updateSettings', settings: { communitySkills: ['animate'] } });
+    s = wizardReducer(s, { type: 'selectStack', frontend: react, backend: nestjs });
+    expect(s.communitySkillOptions).toBe(communitySkills);
+    expect(toRequestOptions(s)?.communitySkills).toEqual(['animate']);
+  });
+
+  it('lists linked skills that will be installed too', () => {
+    expect(communitySkillDependencies(communitySkills, ['animate'])).toEqual(['choreograph']);
+    expect(communitySkillDependencies(communitySkills, ['animate', 'choreograph'])).toEqual([]);
+    expect(communitySkillDependencies(communitySkills, ['better-ui'])).toEqual([]);
   });
 });

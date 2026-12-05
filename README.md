@@ -29,6 +29,11 @@ Spring Boot 可像 Spring Initializr 一樣勾選常用套件：Validation、Lom
 MyBatis、H2、Spring Data Redis、Spring Security（已預先放行 `/api/health`）、springdoc-openapi（Swagger UI）；
 Spring Web 與 Actuator 固定內建。JPA／MyBatis 需要資料庫（選 PostgreSQL 或勾選 H2）。
 
+產生時也可勾選「社群 Agent Skills」（UI 設計與檢查、動畫、設計系統、捲動式 3D 著陸頁等 21 個，
+皆為 MIT 授權並固定 commit，清單在 `server/src/stacks/communitySkills.ts`）。ProjectCreator 不會自動下載它們：
+產生的專案附 `docs/community-skills.md` 與 `scripts/skills/install-community-skills.sh|ps1`，
+使用者檢視後自行執行，才會把選定的 Skill 放進 `.agents/skills/`。
+
 所有後端都提供 `GET /api/health`。產生時可設定前後端連接埠，預設為各框架慣用的埠
 （Angular 4200、React／Vue 5173；Spring Boot 8080、NestJS／Express 3000、FastAPI 8000、
 ASP.NET Core 8080），前端開發伺服器的 `/api` 代理會自動指向所選的後端埠，前後端可直接互相呼叫

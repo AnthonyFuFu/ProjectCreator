@@ -53,7 +53,8 @@ server/src/
 │   ├── frontends.ts         各前端框架的說明（供共用文件範本使用）
 │   ├── backends.ts          各後端框架的說明、建置工具、資料庫選項與額外範本變數
 │   ├── springBoot.ts        Spring Boot 可選套件與對應的 pom／build.gradle／yml 內容
-│   └── packages.ts          後端套件選擇的驗證規則
+│   ├── packages.ts          後端套件選擇的驗證規則
+│   └── communitySkills.ts   可選的社群 Agent Skills（固定 commit）與相依解析
 ├── core/
 │   ├── validation.ts        輸入驗證（專案名稱、groupId、路徑格式）
 │   ├── pathSafety.ts        路徑穿越防護、非空資料夾／符號連結檢查、覆寫保護
@@ -120,6 +121,12 @@ interface GenerateRequestOptions {
 提供套件，其相依區塊、`application.yml`、測試設定由 `stacks/springBoot.ts` 產生；選取的套件若有
 `templates/backends/<id>/pkg-<package>/` 資料夾會一併複製到 `backend/`（例如 Security 的 `SecurityConfig`
 與其測試、springdoc 的 OpenAPI 測試）。
+
+社群 Agent Skills：`stacks/communitySkills.ts` 列出可選的第三方 Skills（來源 repo、固定的 commit、
+Skill 資料夾路徑、授權、需求與付費服務提醒、引用的其他 Skill）。`GET /api/catalog` 的 `communitySkills`
+只公開說明欄位；請求的 `communitySkills` 會連同相依一起解析。有選取時，`templates/addons/community-skills/`
+會產生 `docs/community-skills.md` 與安裝腳本（`git fetch --depth 1 --filter=blob:none` 指定 commit，只取出
+需要的 Skill 資料夾），由使用者自行執行；ProjectCreator 本身不連網下載。調整 commit 前必須重新檢視內容。
 
 新增一種框架只需要：
 1. 在 `templates/frontends/<id>/` 或 `templates/backends/<id>/` 放範本（後端需含 `root/` 的 Skills、

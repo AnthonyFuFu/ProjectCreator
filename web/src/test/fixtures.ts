@@ -1,4 +1,11 @@
-import type { BackendOption, Catalog, FrontendOption, GenerationState, PreviewResult } from '../api/types';
+import type {
+  BackendOption,
+  Catalog,
+  CommunitySkillOption,
+  FrontendOption,
+  GenerationState,
+  PreviewResult,
+} from '../api/types';
 
 export const angular: FrontendOption = { id: 'angular', label: 'Angular', description: 'Angular 22', defaultPort: 4200 };
 export const react: FrontendOption = { id: 'react', label: 'React', description: 'React 19', defaultPort: 5173 };
@@ -37,7 +44,31 @@ export const nestjs: BackendOption = {
   packages: [],
 };
 
-export const catalog: Catalog = { frontends: [angular, react], backends: [springBoot, nestjs] };
+export const communitySkills: CommunitySkillOption[] = [
+  { id: 'better-ui', label: 'better-ui', description: '打磨細節', group: 'UI 設計與檢查', repo: 'jakubkrehel/skills', license: 'MIT' },
+  {
+    id: 'animate',
+    label: 'animate',
+    description: '打造動畫',
+    group: '動畫與細節打磨',
+    repo: 'emilkowalski/skills',
+    license: 'MIT',
+    dependsOn: ['choreograph'],
+  },
+  { id: 'choreograph', label: 'choreograph', description: '協調動畫', group: '動畫與細節打磨', repo: 'emilkowalski/skills', license: 'MIT' },
+  {
+    id: 'scroll-craft',
+    label: 'scroll-craft',
+    description: '捲動式著陸頁',
+    group: '捲動式 3D 著陸頁',
+    repo: 'nateherkai/scroll-craft',
+    license: 'MIT',
+    requirements: '需要 Node.js、ffmpeg',
+    warning: '可選用付費服務',
+  },
+];
+
+export const catalog: Catalog = { frontends: [angular, react], backends: [springBoot, nestjs], communitySkills };
 
 export const preview: PreviewResult = {
   outputPath: '/tmp/work/demo-app',
